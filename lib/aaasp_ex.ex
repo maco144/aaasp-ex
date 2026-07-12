@@ -10,6 +10,8 @@ defmodule AaaspEx do
   - `AaaspEx.Executor.JidoReAct` — ReAct (Reason+Act) tool-calling loop
   - `AaaspEx.Tools.Registry` — maps tool name strings to Jido.Action modules
   - `AaaspEx.Tools.Actions.*` — built-in tool implementations
+  - `AaaspEx.Mcp.ServerPool` — connects to external MCP (Model Context Protocol) tool
+    servers over stdio or SSE and resolves their tools for use in an executor loop
 
   ## Configuration
 

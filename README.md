@@ -19,6 +19,9 @@ Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/p
 | `AaaspEx.Tools.Actions.HttpRequest` | Generic HTTP GET/POST tool |
 | `AaaspEx.RunContext` | Lightweight run descriptor (no Ecto dependency) |
 | `AaaspEx.AgentDef` | Agent configuration struct |
+| `AaaspEx.Mcp.Client` | MCP client — connects to an external MCP tool server over stdio or SSE |
+| `AaaspEx.Mcp.ServerPool` | Connects a list of MCP servers and resolves their tools for an executor loop |
+| `AaaspEx.Mcp.ToolBridge` | Converts MCP tool definitions into the `Jido.Action`/`ReqLLM` tool shape |
 
 ---
 
@@ -28,7 +31,7 @@ Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/p
 # mix.exs
 def deps do
   [
-    {:aaasp_ex, "~> 0.1.0"}
+    {:aaasp_ex, "~> 0.2.0"}
   ]
 end
 ```
@@ -84,6 +87,35 @@ AaaspEx.Executor.stream_dispatch(ctx, agent_def, api_key, fn chunk ->
   IO.write(chunk)
 end)
 ```
+
+### Using external MCP tool servers
+
+Set `agent_def.mcp_servers` and the `"jido_react"` executor connects to each server,
+discovers its tools, and merges them with your registry tools automatically —
+connection and cleanup are handled per-run, no extra wiring required.
+
+```elixir
+agent_def = %AaaspEx.AgentDef{
+  executor:     "jido_react",
+  model_config: %{"provider" => "anthropic"},
+  tools:        ["search_web"],
+  mcp_servers: [
+    %{command: "npx", args: ["-y", "get-physics-done"], prefix: "physics_"},
+    %{transport: "sse", url: "https://mcp.example.com/mcp", prefix: "remote_"}
+  ]
+}
+
+{:ok, result, usage} = AaaspEx.Executor.dispatch(ctx, agent_def, api_key)
+```
+
+Each server spec takes an optional `transport` (`"stdio"` — the default — or `"sse"`),
+the transport-specific connection info (`command`/`args`/`env` for stdio, `url`/`headers`
+for SSE), and an optional `prefix` to namespace tool names when connecting to multiple
+servers.
+
+For custom executors that want the same behavior, call
+`AaaspEx.Mcp.ServerPool.connect_and_resolve/2` directly — it returns
+`{:ok, tools, cleanup_fn}` for a list of server specs.
 
 ---
 

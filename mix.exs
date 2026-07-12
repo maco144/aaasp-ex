@@ -1,7 +1,7 @@
 defmodule AaaspEx.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.2.0"
   @source_url "https://github.com/maco144/aaasp-ex"
 
   def project do
@@ -38,7 +38,7 @@ defmodule AaaspEx.MixProject do
 
   defp package do
     [
-      licenses: ["Rising-Sun-1.0"],
+      licenses: ["LicenseRef-Rising-Sun-1.0"],
       links: %{"GitHub" => @source_url},
       files: ~w(lib mix.exs README.md LICENSE CHANGELOG.md)
     ]

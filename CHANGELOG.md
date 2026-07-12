@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 (2026-07-12)
+
+- `AaaspEx.Mcp.Client` — MCP (Model Context Protocol) client: JSON-RPC 2.0, init handshake, tool discovery/invocation
+- `AaaspEx.Mcp.Transport.Stdio` / `AaaspEx.Mcp.Transport.Sse` — pluggable transports for local-process and remote MCP servers
+- `AaaspEx.Mcp.ServerPool` — connects a list of MCP server specs and resolves their tools for use in an executor loop
+- `AaaspEx.Mcp.ToolBridge` — converts MCP tool definitions into the `ReqLLM`/`Jido.Action` tool map shape
+- Relicensed from FSL to the **Rising Sun License v1.0** (see `LICENSE`) — free for personal/research use, commercial deployments integrate with the Nous network
+- Fixed: `mix.exs` package `licenses:` now uses the SPDX-compliant `LicenseRef-Rising-Sun-1.0` identifier instead of the unrecognized bare string
+- Removed leftover `mix new` scaffold test (`AaaspEx.hello/0`)
+
 ## 0.1.0 (2026-03-11)
 
 Initial release.
