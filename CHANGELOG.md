@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 (2026-12-24)
+
+- Fixed: `JidoDirect.stream_execute/5` returns `{:error, reason}` when the provider refuses the stream or it breaks off midway. It returned `{:ok, text, usage}` with empty or partial text
+
 ## 0.2.0 (2026-07-12)
 
 - `AaaspEx.Mcp.Client` — MCP (Model Context Protocol) client: JSON-RPC 2.0, init handshake, tool discovery/invocation
