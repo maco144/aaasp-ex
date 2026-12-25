@@ -55,7 +55,6 @@ defmodule AaaspEx.Mcp.Transport.Sse do
   @impl true
   def handle_call({:send, message}, _from, state) do
     json = Jason.encode!(message)
-    pool = Application.get_env(:aaasp_ex, :finch_pool, AaaspEx.Finch)
 
     req_headers =
       [{"content-type", "application/json"}, {"accept", "text/event-stream, application/json"}]
@@ -63,7 +62,7 @@ defmodule AaaspEx.Mcp.Transport.Sse do
 
     request = Finch.build(:post, state.url, req_headers, json)
 
-    case Finch.request(request, pool, receive_timeout: 30_000) do
+    case AaaspEx.Http.request(request, receive_timeout: 30_000) do
       {:ok, %Finch.Response{status: status, headers: resp_headers, body: body}}
       when status in 200..299 ->
         content_type = get_header(resp_headers, "content-type")

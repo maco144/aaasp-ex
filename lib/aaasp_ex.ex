@@ -20,5 +20,7 @@ defmodule AaaspEx do
   The `:finch_pool` option tells the built-in tools which Finch pool to use
   for HTTP requests. If not set, defaults to `AaaspEx.Finch` — make sure
   a Finch process with that name is started in your supervision tree.
+
+  To check or limit those requests yourself, set `:http_client` (see `AaaspEx.Http`).
   """
 end

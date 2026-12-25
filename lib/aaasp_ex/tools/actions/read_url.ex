@@ -2,11 +2,7 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
   @moduledoc """
   Jido.Action — fetch and return the text content of a URL.
 
-  Uses Finch for HTTP. Configure the Finch pool via:
-
-      config :aaasp_ex, :finch_pool, MyApp.Finch
-
-  If not set, defaults to `AaaspEx.Finch`.
+  Sends the request with `AaaspEx.Http`, which says how to configure it.
   """
 
   use Jido.Action,
@@ -33,9 +29,8 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
     ]
 
     request = Finch.build(:get, url, headers)
-    pool    = Application.get_env(:aaasp_ex, :finch_pool, AaaspEx.Finch)
 
-    case Finch.request(request, pool, receive_timeout: @request_timeout_ms) do
+    case AaaspEx.Http.request(request, receive_timeout: @request_timeout_ms) do
       {:ok, %Finch.Response{status: status, body: body}} when status in 200..299 ->
         text = extract_text(body, max_chars)
         {:ok, %{url: url, content: text, chars: String.length(text)}}

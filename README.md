@@ -31,7 +31,7 @@ Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/p
 # mix.exs
 def deps do
   [
-    {:aaasp_ex, "~> 0.2.2"}
+    {:aaasp_ex, "~> 0.2.3"}
   ]
 end
 ```
@@ -44,6 +44,12 @@ config :aaasp_ex, :finch_pool, MyApp.Finch
 ```
 
 Make sure a Finch process with that name is started in your supervision tree. If you skip this config, the tools default to `AaaspEx.Finch` and you'll need to start that yourself.
+
+`read_url`, `http_request` and remote MCP servers connect to any address, also a private one. If the people who write your prompts or agents should not reach your own network, send these requests through a module that checks the address (see `AaaspEx.Http`):
+
+```elixir
+config :aaasp_ex, :http_client, MyApp.Outbound
+```
 
 ---
 

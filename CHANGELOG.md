@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Added: `config :aaasp_ex, :http_client, MyApp.Outbound` sends the requests of `read_url`, `http_request` and remote MCP servers through your own module (`AaaspEx.Http`), for example to refuse private addresses. A check inside the Finch pool's `:tcp_module` is not enough: from 1.12 mint connects to a typed-in IP address without calling it
+
 ## 0.2.2 (2026-12-24)
 
 - Fixed: `JidoDirect.stream_execute/5` returns `{:error, reason}` when the provider refuses the stream or it breaks off midway. It returned `{:ok, text, usage}` with empty or partial text

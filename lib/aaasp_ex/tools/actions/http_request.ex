@@ -2,9 +2,7 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
   @moduledoc """
   Jido.Action — make an HTTP GET or POST request to an external API.
 
-  Uses Finch for HTTP. Configure the Finch pool via:
-
-      config :aaasp_ex, :finch_pool, MyApp.Finch
+  Sends the request with `AaaspEx.Http`, which says how to configure it.
   """
 
   use Jido.Action,
@@ -27,11 +25,10 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
     body    = Map.get(params, :body)
     headers = build_headers(Map.get(params, :headers, %{}), body)
     encoded = if body, do: Jason.encode!(body), else: nil
-    pool    = Application.get_env(:aaasp_ex, :finch_pool, AaaspEx.Finch)
 
     Logger.info("[AaaspEx.HttpRequest] #{method} #{url}")
 
-    case Finch.request(Finch.build(method, url, headers, encoded), pool, receive_timeout: @timeout_ms) do
+    case AaaspEx.Http.request(Finch.build(method, url, headers, encoded), receive_timeout: @timeout_ms) do
       {:ok, %Finch.Response{status: status, body: resp_body}} when status in 200..299 ->
         parsed = case Jason.decode(resp_body) do
           {:ok, json} -> json
