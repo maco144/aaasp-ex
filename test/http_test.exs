@@ -102,6 +102,8 @@ defmodule AaaspEx.HttpTest do
     {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
     {:ok, port} = :inet.port(listener)
     test = self()
+    # Without this header the client may use the connection again before it notices that it is closed.
+    answer = String.replace(answer, "\r\n\r\n", "\r\nconnection: close\r\n\r\n", global: false)
     start_supervised!({Task, fn -> accept(listener, answer, test, name) end}, id: name)
     port
   end

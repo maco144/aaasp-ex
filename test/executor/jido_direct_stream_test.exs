@@ -36,7 +36,28 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
     assert published() == ["Hel", "lo"]
   end
 
+  test "an error inside a stream is an error" do
+    error = ~s(data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\n\n)
+
+    assert {:error, %{reason: "Overloaded"}} = stream([ok_headers(), chunk(@hello), chunk(error), "0\r\n\r\n"])
+  end
+
+  # The provider says to wait an hour. The run must not.
+  @tag timeout: 5_000
+  test "a 429 comes back at once, with every executor" do
+    refusal = "HTTP/1.1 429 Too Many Requests\r\nretry-after: 3600\r\ncontent-length: 0\r\n\r\n"
+
+    assert {:error, %{status: 429}} = stream([refusal])
+    assert {:error, %{status: 429}} = run(JidoDirect, :execute, [refusal], [])
+    assert {:error, %{status: 429}} = run(AaaspEx.Executor.JidoReAct, :execute, [refusal], [])
+  end
+
   defp stream(parts) do
+    test = self()
+    run(JidoDirect, :stream_execute, parts, [&send(test, {:token, &1})])
+  end
+
+  defp run(executor, function, parts, args) do
     previous = Application.get_env(:req_llm, :anthropic)
     Application.put_env(:req_llm, :anthropic, base_url: "http://127.0.0.1:#{serve(parts)}")
 
@@ -46,12 +67,10 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
         else: Application.delete_env(:req_llm, :anthropic)
     end)
 
-    test = self()
     ctx = %RunContext{id: "run-1", prompt: "hi", tenant_id: "t-1"}
     agent_def = %AgentDef{executor: "jido_direct"}
 
-    {result, _log} =
-      with_log(fn -> JidoDirect.stream_execute(ctx, agent_def, "sk-test", &send(test, {:token, &1})) end)
+    {result, _log} = with_log(fn -> apply(executor, function, [ctx, agent_def, "sk-test" | args]) end)
 
     result
   end
@@ -68,7 +87,8 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
          {:ok, _request} = :gen_tcp.recv(socket, 0)
          Enum.each(parts, &(:ok = :gen_tcp.send(socket, &1)))
          :gen_tcp.close(socket)
-       end}
+       end},
+      id: port
     )
 
     port

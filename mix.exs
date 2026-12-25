@@ -1,7 +1,7 @@
 defmodule AaaspEx.MixProject do
   use Mix.Project
 
-  @version "0.2.3"
+  @version "0.2.4"
   @source_url "https://github.com/maco144/aaasp-ex"
 
   def project do
@@ -28,8 +28,9 @@ defmodule AaaspEx.MixProject do
 
   defp deps do
     [
-      {:jido, "~> 2.0"},
-      {:req_llm, "~> 1.6"},
+      {:jido, "~> 2.4"},
+      {:req_llm, "~> 1.33"},
+      {:server_sent_events, "~> 1.1"},
       {:finch, "~> 0.19"},
       {:jason, "~> 1.4"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}

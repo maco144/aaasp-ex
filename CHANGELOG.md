@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4
+
+- Needs `req_llm` 1.33 and `jido` 2.4, which bring `req` 0.7 (closes CVE-2026-49755 and CVE-2026-49756)
+- `JidoDirect.stream_execute/5` still returns `{:error, reason}` for a refused or broken stream: `req_llm` now raises there. So does an error that the provider sends inside a stream, which was dropped before
+- A 429 or 5xx from the provider still comes back at once. `req_llm` now waits for the provider's `Retry-After`, however long, so its retries on HTTP errors are off
+- Answers of remote MCP servers sent as server-sent events are read with `server_sent_events` 1.1, whose `parse/1` is gone
+
 ## 0.2.3
 
 - Added: `config :aaasp_ex, :http_client, MyApp.Outbound` sends the requests of `read_url`, `http_request` and remote MCP servers through your own module (`AaaspEx.Http`), for example to refuse private addresses. A check inside the Finch pool's `:tcp_module` is not enough: from 1.12 mint connects to a typed-in IP address without calling it

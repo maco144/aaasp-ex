@@ -38,7 +38,8 @@ defmodule AaaspEx.Executor.JidoDirect do
 
     Logger.info("[AaaspEx.JidoDirect] #{model_spec} run=#{ctx.id}")
 
-    case ReqLLM.generate_text(model_spec, messages, req_opts) do
+    # An HTTP error comes back at once. ReqLLM would wait as long as the provider's Retry-After says, even hours.
+    case ReqLLM.generate_text(model_spec, messages, [retry_statuses: []] ++ req_opts) do
       {:ok, response} ->
         {:ok, extract_text(response), normalize_usage(response.usage)}
 
@@ -64,8 +65,9 @@ defmodule AaaspEx.Executor.JidoDirect do
 
     Logger.info("[AaaspEx.JidoDirect] stream #{model_spec} run=#{ctx.id}")
 
-    with {:ok, stream_response} <- ReqLLM.stream_text(model_spec, messages, req_opts),
-         full_text = publish_tokens(stream_response, publish_fn),
+    # A stream has no `retry_statuses`: only without retries does a 429 come back at once.
+    with {:ok, stream_response} <- ReqLLM.stream_text(model_spec, messages, [max_retries: 0] ++ req_opts),
+         {:ok, full_text} <- publish_tokens(stream_response, publish_fn),
          :ok <- check_stream(stream_response) do
       usage = ReqLLM.StreamResponse.usage(stream_response)
       {:ok, full_text, normalize_usage(usage)}
@@ -76,27 +78,26 @@ defmodule AaaspEx.Executor.JidoDirect do
     end
   end
 
+  # ReqLLM raises when a stream is refused or breaks off. The cause has the status.
   defp publish_tokens(stream_response, publish_fn) do
-    stream_response
-    |> ReqLLM.StreamResponse.tokens()
-    |> Enum.reduce("", fn token, acc ->
-      publish_fn.(token)
-      acc <> token
-    end)
+    text =
+      stream_response
+      |> ReqLLM.StreamResponse.tokens()
+      |> Enum.reduce("", fn token, acc ->
+        publish_fn.(token)
+        acc <> token
+      end)
+
+    {:ok, text}
+  rescue
+    e in ReqLLM.Error.API.Stream -> {:error, e.cause || e}
   end
 
-  # ReqLLM ends a refused or broken stream like a finished one: only the metadata
-  # tells them apart. An error status with an empty body leaves just the status.
+  # After an error that the provider sends inside it, a stream ends like a finished one: only the metadata has it.
   defp check_stream(%{metadata_handle: handle}) do
     case ReqLLM.StreamResponse.MetadataHandle.await(handle) do
-      %{error: reason} ->
-        {:error, reason}
-
-      %{status: status} when is_integer(status) and status >= 400 ->
-        {:error, ReqLLM.Error.API.Request.exception(reason: "HTTP #{status}", status: status)}
-
-      _ ->
-        :ok
+      %{error: reason} -> {:error, reason}
+      _ -> :ok
     end
   end
 

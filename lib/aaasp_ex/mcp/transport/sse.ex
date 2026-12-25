@@ -153,9 +153,7 @@ defmodule AaaspEx.Mcp.Transport.Sse do
   end
 
   defp parse_sse_body(body, owner) do
-    {events, _buffer} = ServerSentEvents.parse(body)
-
-    for event <- events do
+    for event <- ServerSentEvents.decode_stream([body]) do
       case event do
         %{data: data} when data != "" ->
           case Jason.decode(data) do

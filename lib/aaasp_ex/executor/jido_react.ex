@@ -43,6 +43,8 @@ defmodule AaaspEx.Executor.JidoReAct do
     tools = registry_tools ++ mcp_tools
 
     req_opts = [
+      # An HTTP error comes back at once. ReqLLM would wait as long as the provider's Retry-After says, even hours.
+      retry_statuses: [],
       api_key:     api_key,
       tools:       tools,
       temperature: Map.get(model_cfg, "temperature", 0.7),
