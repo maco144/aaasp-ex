@@ -21,7 +21,7 @@ Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/p
 | `AaaspEx.AgentDef` | Agent configuration struct |
 | `AaaspEx.Mcp.Client` | MCP client — connects to an external MCP tool server over stdio or SSE |
 | `AaaspEx.Mcp.ServerPool` | Connects a list of MCP servers and resolves their tools for an executor loop |
-| `AaaspEx.Mcp.ToolBridge` | Converts MCP tool definitions into the `Jido.Action`/`ReqLLM` tool shape |
+| `AaaspEx.Mcp.ToolBridge` | Converts MCP tool definitions into `ReqLLM.Tool` structs |
 
 ---
 
@@ -31,7 +31,7 @@ Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/p
 # mix.exs
 def deps do
   [
-    {:aaasp_ex, "~> 0.2.4"}
+    {:aaasp_ex, "~> 0.2.5"}
   ]
 end
 ```

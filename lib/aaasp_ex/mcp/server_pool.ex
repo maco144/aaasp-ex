@@ -1,7 +1,7 @@
 defmodule AaaspEx.Mcp.ServerPool do
   @moduledoc """
   Manages a set of MCP server connections and resolves their tools as
-  maps ready for use in executor loops.
+  `ReqLLM.Tool` structs ready for use in executor loops.
 
   This is the main integration point — callers pass a list of server specs
   and get back a flat list of tools plus a cleanup function.
@@ -14,7 +14,7 @@ defmodule AaaspEx.Mcp.ServerPool do
       ]
 
       {:ok, tools, cleanup_fn} = AaaspEx.Mcp.ServerPool.connect_and_resolve(servers)
-      # tools is a list of tool maps — use in ReAct loop
+      # tools is a list of ReqLLM.Tool structs — use in ReAct loop
       # call cleanup_fn.() when done to disconnect all servers
   """
 
@@ -32,8 +32,8 @@ defmodule AaaspEx.Mcp.ServerPool do
         }
 
   @doc """
-  Connect to all MCP servers, discover their tools, and return bridged
-  tool maps.
+  Connect to all MCP servers, discover their tools, and return them as
+  `ReqLLM.Tool` structs.
 
   Returns `{:ok, tools, cleanup_fn}` where `cleanup_fn` is a zero-arity
   function that disconnects all servers. The caller is responsible for
@@ -43,7 +43,7 @@ defmodule AaaspEx.Mcp.ServerPool do
   and the failed servers are logged.
   """
   @spec connect_and_resolve([server_spec()], keyword()) ::
-          {:ok, [map()], (-> :ok)} | {:error, term()}
+          {:ok, [ReqLLM.Tool.t()], (-> :ok)} | {:error, term()}
   def connect_and_resolve(server_specs, opts \\ []) when is_list(server_specs) do
     timeout = Keyword.get(opts, :timeout, 60_000)
 

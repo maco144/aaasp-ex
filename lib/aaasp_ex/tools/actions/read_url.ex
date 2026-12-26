@@ -45,10 +45,10 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
 
   @doc "Returns a ReqLLM.Tool with a live callback for use in ReAct loops."
   def to_tool(tool_context \\ %{}) do
-    ReqLLM.Tool.new!(%{
+    ReqLLM.Tool.new!(
       name: "read_url",
       description: "Fetch the text content of a web page or URL",
-      parameters: %{
+      parameter_schema: %{
         "type" => "object",
         "properties" => %{
           "url"       => %{"type" => "string",  "description" => "The URL to fetch"},
@@ -56,16 +56,8 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
         },
         "required" => ["url"]
       },
-      callback: fn params ->
-        url       = Map.get(params, "url")
-        max_chars = Map.get(params, "max_chars", @default_max_chars)
-
-        case run(%{url: url, max_chars: max_chars}, tool_context) do
-          {:ok, result}    -> {:ok, Jason.encode!(result)}
-          {:error, reason} -> {:error, reason}
-        end
-      end
-    })
+      callback: AaaspEx.Tools.Callback.for_action(__MODULE__, tool_context)
+    )
   end
 
   defp extract_text(body, max_chars) do

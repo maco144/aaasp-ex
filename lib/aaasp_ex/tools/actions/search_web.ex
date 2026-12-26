@@ -39,22 +39,17 @@ defmodule AaaspEx.Tools.Actions.SearchWeb do
 
   @doc "Returns a ReqLLM.Tool with a live callback for use in ReAct loops."
   def to_tool(tool_context \\ %{}) do
-    ReqLLM.Tool.new!(%{
+    ReqLLM.Tool.new!(
       name: "search_web",
       description: "Search the web for current information on a topic or question",
-      parameters: %{
+      parameter_schema: %{
         "type" => "object",
         "properties" => %{
           "query" => %{"type" => "string", "description" => "The search query"}
         },
         "required" => ["query"]
       },
-      callback: fn %{"query" => query} ->
-        case run(%{query: query}, tool_context) do
-          {:ok, result}    -> {:ok, Jason.encode!(result)}
-          {:error, reason} -> {:error, inspect(reason)}
-        end
-      end
-    })
+      callback: AaaspEx.Tools.Callback.for_action(__MODULE__, tool_context)
+    )
   end
 end

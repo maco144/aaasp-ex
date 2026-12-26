@@ -11,8 +11,8 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
     schema: [
       url:     [type: :string, required: true,  doc: "The URL to request"],
       method:  [type: :string, required: false, doc: "HTTP method: GET or POST (default GET)"],
-      body:    [type: :map,    required: false, doc: "JSON body for POST requests"],
-      headers: [type: :map,    required: false, doc: "Additional request headers"]
+      body:    [type: {:map, :any, :any}, required: false, doc: "JSON body for POST requests"],
+      headers: [type: {:map, :any, :any}, required: false, doc: "Additional request headers"]
     ]
 
   require Logger
@@ -46,10 +46,10 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
 
   @doc "Returns a ReqLLM.Tool with a live callback for use in ReAct loops."
   def to_tool(tool_context \\ %{}) do
-    ReqLLM.Tool.new!(%{
+    ReqLLM.Tool.new!(
       name: "http_request",
       description: "Make an HTTP GET or POST request to an external API",
-      parameters: %{
+      parameter_schema: %{
         "type" => "object",
         "properties" => %{
           "url"     => %{"type" => "string", "description" => "The URL to request"},
@@ -59,20 +59,8 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
         },
         "required" => ["url"]
       },
-      callback: fn params ->
-        args = %{
-          url:     Map.get(params, "url"),
-          method:  Map.get(params, "method", "GET"),
-          body:    Map.get(params, "body"),
-          headers: Map.get(params, "headers", %{})
-        }
-
-        case run(args, tool_context) do
-          {:ok, result}    -> {:ok, Jason.encode!(result)}
-          {:error, reason} -> {:error, reason}
-        end
-      end
-    })
+      callback: AaaspEx.Tools.Callback.for_action(__MODULE__, tool_context)
+    )
   end
 
   defp parse_method("POST"), do: :post

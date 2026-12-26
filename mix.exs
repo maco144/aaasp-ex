@@ -1,7 +1,7 @@
 defmodule AaaspEx.MixProject do
   use Mix.Project
 
-  @version "0.2.4"
+  @version "0.2.5"
   @source_url "https://github.com/maco144/aaasp-ex"
 
   def project do

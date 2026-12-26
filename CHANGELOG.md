@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5
+
+- Fixed: a `JidoReAct` agent with `search_web`, `read_url`, `http_request` or a tool of an MCP server failed before the first model call, because the tools were not built the way `req_llm` takes them. `AaaspEx.Mcp.ToolBridge.to_tools/3` now returns `ReqLLM.Tool` structs, no longer maps with `:parameters_schema` and `:function`
+- Fixed: a tool call that goes wrong no longer ends the run. Arguments that do not fit, an error page that is not UTF-8, and an MCP server that is gone or too slow come back to the model as an error
+- An MCP tool whose name `req_llm` refuses, for example with a dot in it, is left out with a warning
+
 ## 0.2.4
 
 - Needs `req_llm` 1.33 and `jido` 2.4, which bring `req` 0.7 (closes CVE-2026-49755 and CVE-2026-49756)
