@@ -45,6 +45,12 @@ defmodule AaaspEx.ExecutorTest do
     test "is gpt-4o-mini for a provider not in the table" do
       assert Executor.default_model("mistral") == "gpt-4o-mini"
     end
+
+    test "fills in model_spec/1 when model_config has no model" do
+      assert Executor.model_spec(%{}) == "anthropic:claude-haiku-4-5-20251001"
+      assert Executor.model_spec(%{"provider" => "deepseek"}) == "deepseek:deepseek-chat"
+      assert Executor.model_spec(%{"provider" => "groq", "model" => "m"}) == "groq:m"
+    end
   end
 
   describe "build_messages/3" do

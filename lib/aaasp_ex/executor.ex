@@ -106,6 +106,16 @@ defmodule AaaspEx.Executor do
   end
 
   @doc """
+  The `"provider:model"` spec ReqLLM takes, from `model_config`. The
+  provider defaults to `"anthropic"`, the model to `default_model/1`.
+  """
+  @spec model_spec(map()) :: String.t()
+  def model_spec(model_cfg) do
+    provider = Map.get(model_cfg, "provider", "anthropic")
+    "#{provider}:#{Map.get(model_cfg, "model", default_model(provider))}"
+  end
+
+  @doc """
   The model used when `model_config` names a provider but no `"model"`.
   Providers not listed here get `"gpt-4o-mini"`.
   """

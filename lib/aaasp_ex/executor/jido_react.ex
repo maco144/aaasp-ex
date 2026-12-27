@@ -30,9 +30,7 @@ defmodule AaaspEx.Executor.JidoReAct do
   @impl AaaspEx.Executor
   def execute(ctx, agent_def, api_key, opts \\ []) do
     model_cfg  = agent_def.model_config || %{}
-    provider   = Map.get(model_cfg, "provider", "anthropic")
-    model      = Map.get(model_cfg, "model", AaaspEx.Executor.default_model(provider))
-    model_spec = "#{provider}:#{model}"
+    model_spec = AaaspEx.Executor.model_spec(model_cfg)
     max_iter   = Map.get(model_cfg, "max_iterations", @default_max_iterations)
 
     tool_context = %{api_key: api_key, tenant_id: ctx.tenant_id}
@@ -119,7 +117,7 @@ defmodule AaaspEx.Executor.JidoReAct do
 
   defp resolve_mcp_tools([]), do: {[], fn -> :ok end}
 
-  # A server that fails to connect is logged by the pool and left out.
+  # The pool always answers :ok: a server that cannot connect is logged there and left out.
   defp resolve_mcp_tools(server_specs) do
     {:ok, tools, cleanup} = ServerPool.connect_and_resolve(server_specs)
     Logger.info("[AaaspEx.JidoReAct] MCP: #{length(tools)} tools from #{length(server_specs)} server(s)")

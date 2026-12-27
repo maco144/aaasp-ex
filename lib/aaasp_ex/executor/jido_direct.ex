@@ -25,9 +25,7 @@ defmodule AaaspEx.Executor.JidoDirect do
   @impl AaaspEx.Executor
   def execute(ctx, agent_def, api_key, opts \\ []) do
     model_cfg  = agent_def.model_config || %{}
-    provider   = Map.get(model_cfg, "provider", "anthropic")
-    model      = Map.get(model_cfg, "model", AaaspEx.Executor.default_model(provider))
-    model_spec = "#{provider}:#{model}"
+    model_spec = AaaspEx.Executor.model_spec(model_cfg)
     messages   = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
     req_opts = [
@@ -52,9 +50,7 @@ defmodule AaaspEx.Executor.JidoDirect do
   @impl AaaspEx.Executor
   def stream_execute(ctx, agent_def, api_key, publish_fn, opts \\ []) do
     model_cfg  = agent_def.model_config || %{}
-    provider   = Map.get(model_cfg, "provider", "anthropic")
-    model      = Map.get(model_cfg, "model", AaaspEx.Executor.default_model(provider))
-    model_spec = "#{provider}:#{model}"
+    model_spec = AaaspEx.Executor.model_spec(model_cfg)
     messages   = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
     req_opts = [

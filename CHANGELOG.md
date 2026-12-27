@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fixed: with `JidoReAct`, the `deepseek` and `together` providers without a `model` use the default model of the README (`deepseek-chat`, `meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo`), as `JidoDirect` does. Before, they asked for `gpt-4o-mini`. The table is now `AaaspEx.Executor.default_model/1`
+- Fixed: with `JidoReAct`, the `deepseek` and `together` providers without a `model` use the default model of the README (`deepseek-chat`, `meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo`), as `JidoDirect` does. Before, they asked for `gpt-4o-mini`. Both executors build the model through `AaaspEx.Executor.model_spec/1` and `default_model/1`
 - The built-in tools no longer declare a default for `to_tool/1`, which never applied: `to_tool/0` is the one of `Jido.Action`
 - `ServerPool.connect_and_resolve/2` is specced as always returning `{:ok, tools, cleanup}`, as it does
 
