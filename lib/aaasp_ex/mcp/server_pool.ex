@@ -150,9 +150,6 @@ defmodule AaaspEx.Mcp.ServerPool do
   defp transport_label("sse", spec),
     do: "SSE #{AaaspEx.Http.loggable_url(Map.get(spec, :url) || Map.get(spec, "url", "?"))}"
 
-  defp transport_label(_, spec) do
-    command = Map.get(spec, :command) || Map.get(spec, "command", "?")
-    args = Map.get(spec, :args, Map.get(spec, "args", []))
-    "#{command} #{Enum.join(args, " ")}"
-  end
+  # The arguments are left out, as they can carry a key.
+  defp transport_label(_, spec), do: Map.get(spec, :command) || Map.get(spec, "command", "?")
 end

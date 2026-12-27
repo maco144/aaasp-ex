@@ -84,8 +84,8 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     end
   end
 
-  test "the server's URL is logged without its query string" do
-    spec = %{@up | url: "http://up.test/mcp?key=url-secret"}
+  test "the server's URL is logged with its host only" do
+    spec = %{@up | url: "http://up.test/path-secret?key=url-secret"}
 
     log =
       capture_log(fn ->
@@ -93,7 +93,8 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
         assert :ok = cleanup.()
       end)
 
-    assert log =~ "connected to SSE http://up.test/mcp"
+    assert log =~ "connected to SSE http://up.test —"
+    refute log =~ "path-secret"
     refute log =~ "url-secret"
   end
 
@@ -133,6 +134,19 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     assert "AAASP_EX_NAMED" in names
     refute "AAASP_EX_TEST_DUMMY" in names
     assert :ok = cleanup.()
+  end
+
+  test "a stdio server is logged by its command, without its arguments" do
+    spec = %{command: "python3", args: ["-c", @lists_env, "--key=arg-secret"], env: []}
+
+    log =
+      capture_log(fn ->
+        assert {:ok, _tools, cleanup} = ServerPool.connect_and_resolve([spec], timeout: 2_000)
+        assert :ok = cleanup.()
+      end)
+
+    assert log =~ "connected to python3 —"
+    refute log =~ "arg-secret"
   end
 
   # A stdio MCP server with one tool; writes its OS pid to the file in argv[1].

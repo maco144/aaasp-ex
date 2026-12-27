@@ -67,9 +67,9 @@ defmodule AaaspEx.HttpTest do
     end
   end
 
-  test "read_url and http_request log the URL without its query string" do
+  test "read_url and http_request log the URL's host only" do
     port = serve("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}")
-    url = "http://127.0.0.1:#{port}/data?api_key=query-secret#frag"
+    url = "http://127.0.0.1:#{port}/path-secret?api_key=query-secret#frag"
 
     log =
       capture_log(fn ->
@@ -77,17 +77,19 @@ defmodule AaaspEx.HttpTest do
         assert {:ok, _} = HttpRequest.run(%{url: url}, %{})
       end)
 
-    assert log =~ "fetching http://127.0.0.1:#{port}/data"
-    assert log =~ "get http://127.0.0.1:#{port}/data"
+    assert log =~ "fetching http://127.0.0.1:#{port}\n"
+    assert log =~ "get http://127.0.0.1:#{port}\n"
+    refute log =~ "path-secret"
     refute log =~ "query-secret"
     refute log =~ "frag"
   end
 
-  test "a URL for logs keeps scheme, host, port and path only" do
-    assert AaaspEx.Http.loggable_url("https://user:pw@api.test:8443/v1/x?token=t#f") ==
-             "https://api.test:8443/v1/x"
+  test "a URL for logs keeps scheme, host and port only" do
+    assert AaaspEx.Http.loggable_url("https://user:pw@api.test:8443/v1/key/x?token=t#f") ==
+             "https://api.test:8443"
 
-    assert AaaspEx.Http.loggable_url("https://api.test/") == "https://api.test/"
+    assert AaaspEx.Http.loggable_url("https://api.test/") == "https://api.test"
+    assert AaaspEx.Http.loggable_url("http://user-secret@/x") == "http:"
   end
 
   # read_url, http_request and a remote MCP server
