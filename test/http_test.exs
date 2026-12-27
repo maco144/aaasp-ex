@@ -89,6 +89,7 @@ defmodule AaaspEx.HttpTest do
              "https://api.test:8443"
 
     assert AaaspEx.Http.loggable_url("https://api.test/") == "https://api.test"
+    assert AaaspEx.Http.loggable_url("http://user-secret@/x") == "http:"
   end
 
   # read_url, http_request and a remote MCP server

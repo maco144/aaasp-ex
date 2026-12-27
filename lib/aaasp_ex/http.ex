@@ -28,6 +28,8 @@ defmodule AaaspEx.Http do
   """
   @spec loggable_url(String.t()) :: String.t()
   def loggable_url(url) when is_binary(url) do
-    URI.to_string(%{URI.parse(url) | path: nil, query: nil, fragment: nil, userinfo: nil})
+    # A fresh struct: one from URI.parse/1 keeps user info in :authority, which URI.to_string/1 uses when there is no host.
+    %URI{scheme: scheme, host: host, port: port} = URI.parse(url)
+    URI.to_string(%URI{scheme: scheme, host: host, port: port})
   end
 end

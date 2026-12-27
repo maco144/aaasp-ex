@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Changed:** needs Elixir 1.17 or later, as `format_status/1` does
+- `read_url`, `http_request`, `ServerPool` and crash reports of the SSE transport log a URL as scheme, host and port only. The path is left out too, as some APIs put keys in it
+- `ServerPool` logs a stdio MCP server by its command, without its arguments
+
 ## 0.3.0 (2026-12-27)
 
 - **Changed:** a stdio MCP server starts with only the environment variables its spec lists in `env`. Nothing is inherited from the host process any more, not even `PATH` or `HOME`: list what the server needs, such as `env: [{"PATH", "/usr/bin:/bin"}]`
