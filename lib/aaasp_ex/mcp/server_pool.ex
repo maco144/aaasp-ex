@@ -111,8 +111,7 @@ defmodule AaaspEx.Mcp.ServerPool do
   defp resolve_tools(pid, spec, transport, timeout) do
     prefix = Map.get(spec, :prefix, Map.get(spec, "prefix", ""))
 
-    with :ok <- wait_for_init(pid),
-         {:ok, mcp_tools} <- Client.list_tools(pid, timeout) do
+    with {:ok, mcp_tools} <- Client.list_tools(pid, timeout) do
       tools = ToolBridge.to_tools(mcp_tools, pid, prefix: prefix, timeout: timeout)
       label = transport_label(transport, spec)
 
@@ -146,15 +145,5 @@ defmodule AaaspEx.Mcp.ServerPool do
     command = Map.get(spec, :command) || Map.get(spec, "command", "?")
     args = Map.get(spec, :args, Map.get(spec, "args", []))
     "#{command} #{Enum.join(args, " ")}"
-  end
-
-  defp wait_for_init(pid) do
-    Process.sleep(100)
-
-    if Process.alive?(pid) do
-      :ok
-    else
-      {:error, :server_crashed}
-    end
   end
 end
