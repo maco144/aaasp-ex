@@ -67,6 +67,38 @@ defmodule AaaspEx.HttpTest do
     end
   end
 
+  describe "an answer longer than :max_body_bytes" do
+    setup do: configure(:max_body_bytes, 100)
+
+    test "is refused, and the default client stops reading it" do
+      port = serve("HTTP/1.1 200 OK\r\ncontent-length: 101\r\n\r\n" <> String.duplicate("x", 101))
+      for result <- request_all("http://127.0.0.1:#{port}/"), do: assert_too_large(result)
+
+      # Sent in chunks with no length given, it is still cut off.
+      chunks = String.duplicate("a\r\n" <> String.duplicate("x", 10) <> "\r\n", 50)
+      port = serve("HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n" <> chunks <> "0\r\n\r\n", :chunked)
+      for result <- request_all("http://127.0.0.1:#{port}/"), do: assert_too_large(result)
+    end
+
+    test "is refused from a client of your own" do
+      configure(:http_client, Guard)
+      port = serve("HTTP/1.1 200 OK\r\ncontent-length: 101\r\n\r\n" <> String.duplicate("x", 101))
+      for result <- request_all("http://public.test:#{port}/"), do: assert_too_large(result)
+    end
+
+    test "of exactly the limit is answered" do
+      port = serve("HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n" <> String.duplicate(" ", 98) <> "{}")
+      for result <- request_all("http://127.0.0.1:#{port}/"), do: assert(succeeded?(result))
+    end
+  end
+
+  test "read_url drops scripts that are never closed, in linear time" do
+    page = "<p>kept</p>" <> String.duplicate("<script>x", 50_000)
+    port = serve("HTTP/1.1 200 OK\r\ncontent-length: #{byte_size(page)}\r\n\r\n" <> page)
+    task = Task.async(fn -> ReadUrl.run(%{url: "http://127.0.0.1:#{port}/"}, %{}) end)
+    assert {:ok, %{content: "kept"}} = Task.await(task, 5_000)
+  end
+
   test "read_url and http_request log the URL without its query string" do
     port = serve("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}")
     url = "http://127.0.0.1:#{port}/data?api_key=query-secret#frag"
@@ -104,6 +136,11 @@ defmodule AaaspEx.HttpTest do
       end)
 
     results
+  end
+
+  defp assert_too_large(result) do
+    assert {:error, reason} = result
+    assert inspect(reason) =~ "BodyTooLargeError{limit: 100}"
   end
 
   defp succeeded?(result), do: result == :ok or match?({:ok, _}, result)
