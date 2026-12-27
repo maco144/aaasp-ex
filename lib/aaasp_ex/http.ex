@@ -70,7 +70,13 @@ defmodule AaaspEx.Http do
 
   defp check_size(result, _limit), do: result
 
-  defp max_body_bytes, do: Application.get_env(:aaasp_ex, :max_body_bytes, @default_max_body_bytes)
+  # Any other value would compare as larger than every size and so turn the cap off.
+  defp max_body_bytes do
+    case Application.get_env(:aaasp_ex, :max_body_bytes, @default_max_body_bytes) do
+      limit when is_integer(limit) and limit > 0 -> limit
+      other -> raise ArgumentError, ":max_body_bytes must be a positive integer, got: #{inspect(other)}"
+    end
+  end
 
   @doc """
   The URL as it may appear in logs: scheme, host, port and path. The query string, fragment and user info are left

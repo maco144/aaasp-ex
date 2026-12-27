@@ -86,6 +86,12 @@ defmodule AaaspEx.HttpTest do
       for result <- request_all("http://public.test:#{port}/"), do: assert_too_large(result)
     end
 
+    test "needs a limit that is a positive integer" do
+      configure(:max_body_bytes, "100")
+      request = Finch.build(:get, "http://127.0.0.1:1/")
+      assert_raise ArgumentError, ~r/positive integer/, fn -> AaaspEx.Http.request(request, []) end
+    end
+
     test "of exactly the limit is answered" do
       port = serve("HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n" <> String.duplicate(" ", 98) <> "{}")
       for result <- request_all("http://127.0.0.1:#{port}/"), do: assert(succeeded?(result))
