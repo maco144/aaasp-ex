@@ -49,7 +49,7 @@ defmodule AaaspEx.Mcp.ServerPool do
   and the failed servers are logged.
   """
   @spec connect_and_resolve([server_spec()], keyword()) ::
-          {:ok, [ReqLLM.Tool.t()], (-> :ok)} | {:error, term()}
+          {:ok, [ReqLLM.Tool.t()], (-> :ok)}
   def connect_and_resolve(server_specs, opts \\ []) when is_list(server_specs) do
     timeout = Keyword.get(opts, :timeout, 60_000)
     owner = Keyword.get(opts, :owner, self())
