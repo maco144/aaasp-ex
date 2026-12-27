@@ -58,6 +58,8 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
   @answers_500 %{transport: "sse", url: "http://down.test/"}
   @refuses_init %{transport: "sse", url: "http://refuses.test/"}
   @missing_command %{command: "aaasp-ex-no-such-command"}
+  @no_url %{transport: "sse", headers: [{"authorization", "Bearer header-secret"}]}
+  @no_command %{args: ["--key=arg-secret"]}
   @exits_at_once %{command: "true"}
   @stalls %{command: "sleep", args: ["5"]}
 
@@ -65,6 +67,8 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
         {"a server that answers 500", @answers_500},
         {"a server that refuses initialize", @refuses_init},
         {"a command that does not exist", @missing_command},
+        {"an sse spec without a url", @no_url},
+        {"a stdio spec without a command", @no_command},
         {"a server that exits at once", @exits_at_once},
         {"a server that never answers", @stalls}
       ] do
@@ -96,6 +100,18 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     assert log =~ "connected to SSE http://up.test —"
     refute log =~ "path-secret"
     refute log =~ "url-secret"
+  end
+
+  test "a spec missing its url or command is logged by the missing key alone" do
+    log =
+      capture_log(fn ->
+        assert {:ok, [], _cleanup} = ServerPool.connect_and_resolve([@no_url, @no_command])
+      end)
+
+    assert log =~ "{:invalid_spec, {:missing, :url}}"
+    assert log =~ "{:invalid_spec, {:missing, :command}}"
+    refute log =~ "header-secret"
+    refute log =~ "arg-secret"
   end
 
   test "a client that started but could not be used is stopped" do
