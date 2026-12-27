@@ -17,6 +17,10 @@ defmodule AaaspEx.Executor.JidoReAct do
   | `max_iterations` | `10`        |
   | `temperature`    | `0.7`       |
   | `max_tokens`     | `4096`      |
+
+  When the loop reaches `max_iterations` or an LLM call fails, it returns
+  `{:error, reason, usage}`, with the usage of the calls made so far
+  (`nil` when no call returned usage).
   """
 
   @behaviour AaaspEx.Executor
@@ -64,9 +68,10 @@ defmodule AaaspEx.Executor.JidoReAct do
     end
   end
 
-  defp react_loop(_model, _context, _tools, _opts, iter, max, _usage) when iter >= max do
+  # A run that fails still returns the tokens its calls used: `{:error, reason, usage}`.
+  defp react_loop(_model, _context, _tools, _opts, iter, max, usage_acc) when iter >= max do
     Logger.warning("[AaaspEx.JidoReAct] max_iterations=#{max} reached, stopping")
-    {:error, :max_iterations_exceeded}
+    {:error, :max_iterations_exceeded, normalize_usage(usage_acc)}
   end
 
   defp react_loop(model_spec, context, tools, opts, iter, max, usage_acc) do
@@ -85,7 +90,7 @@ defmodule AaaspEx.Executor.JidoReAct do
 
       {:error, reason} ->
         Logger.error("[AaaspEx.JidoReAct] LLM call failed: #{inspect(reason)}")
-        {:error, reason}
+        {:error, reason, normalize_usage(usage_acc)}
     end
   end
 

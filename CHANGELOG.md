@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Changed:** when `JidoReAct` reaches `max_iterations` or an LLM call fails, it returns `{:error, reason, usage}` with the token usage of the calls made so far, instead of `{:error, reason}`. `usage` is `nil` when no call returned usage. A caller that matches `{:error, reason}` needs a clause for the three-element tuple too
+
 ## 0.3.0 (2026-12-27)
 
 - **Changed:** a stdio MCP server starts with only the environment variables its spec lists in `env`. Nothing is inherited from the host process any more, not even `PATH` or `HOME`: list what the server needs, such as `env: [{"PATH", "/usr/bin:/bin"}]`
