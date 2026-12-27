@@ -43,7 +43,7 @@ defmodule AaaspEx.Mcp.Transport.SseTest do
       capture_log(fn ->
         {:ok, transport} =
           GenServer.start(Sse,
-            url: "http://tools.test/mcp?key=url-secret",
+            url: "http://tools.test/path-secret?key=url-secret",
             owner: self(),
             headers: [{"authorization", "Bearer header-secret"}]
           )
@@ -58,6 +58,7 @@ defmodule AaaspEx.Mcp.Transport.SseTest do
     assert log =~ "boom"
     assert log =~ "authorization"
     refute log =~ "header-secret"
+    refute log =~ "path-secret"
     refute log =~ "url-secret"
   end
 end
