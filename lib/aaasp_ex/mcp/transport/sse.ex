@@ -129,7 +129,7 @@ defmodule AaaspEx.Mcp.Transport.Sse do
   # Crash reports and :sys.get_status/1 show the state: keep header values and the URL's query string out of them.
   @impl true
   def format_status(status) do
-    Map.update(status, :state, nil, fn
+    Map.replace_lazy(status, :state, fn
       %__MODULE__{} = state ->
         %{
           state
