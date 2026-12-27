@@ -51,6 +51,12 @@ Make sure a Finch process with that name is started in your supervision tree. If
 config :aaasp_ex, :http_client, MyApp.Outbound
 ```
 
+An answer longer than 4 MB is refused. To change the limit:
+
+```elixir
+config :aaasp_ex, :max_body_bytes, 1_000_000
+```
+
 ---
 
 ## Usage

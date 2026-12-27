@@ -60,10 +60,12 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
     )
   end
 
+  # A script or style that is never closed runs to the end, as in a browser. Without `\z` every unclosed opening
+  # would scan the rest of the body again.
   defp extract_text(body, max_chars) do
     body
-    |> String.replace(~r/<script[^>]*>.*?<\/script>/si, " ")
-    |> String.replace(~r/<style[^>]*>.*?<\/style>/si, " ")
+    |> String.replace(~r/<script[^>]*>.*?(?:<\/script>|\z)/si, " ")
+    |> String.replace(~r/<style[^>]*>.*?(?:<\/style>|\z)/si, " ")
     |> String.replace(~r/<[^>]+>/, " ")
     |> String.replace(~r/\s+/, " ")
     |> String.trim()
