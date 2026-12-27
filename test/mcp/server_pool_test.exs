@@ -136,6 +136,29 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     assert :ok = cleanup.()
   end
 
+  for {name, spec, key} <- [
+        {"a stdio spec without a command",
+         %{args: ["--key=arg-secret"], env: [{"API_KEY", "env-secret"}]}, ":command"},
+        {"an SSE spec without a URL",
+         %{"transport" => "sse", "headers" => [{"authorization", "header-secret"}]}, ":url"}
+      ] do
+    test "#{name} is logged by the missing key only and the other servers still work" do
+      log =
+        capture_log(fn ->
+          assert {:ok, [%ReqLLM.Tool{name: "up_greet"}], cleanup} =
+                   ServerPool.connect_and_resolve([unquote(Macro.escape(spec)), @up],
+                     timeout: 500
+                   )
+
+          assert :ok = cleanup.()
+        end)
+
+      assert log =~ "{:missing_key, #{unquote(key)}}"
+      refute log =~ "secret"
+      refute log =~ "KeyError"
+    end
+  end
+
   test "a stdio server is logged by its command, without its arguments" do
     spec = %{command: "python3", args: ["-c", @lists_env, "--key=arg-secret"], env: []}
 
