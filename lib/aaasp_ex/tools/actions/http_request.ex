@@ -26,7 +26,7 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
     headers = build_headers(Map.get(params, :headers, %{}), body)
     encoded = if body, do: Jason.encode!(body), else: nil
 
-    Logger.info("[AaaspEx.HttpRequest] #{method} #{url}")
+    Logger.info("[AaaspEx.HttpRequest] #{method} #{AaaspEx.Http.loggable_url(url)}")
 
     case AaaspEx.Http.request(Finch.build(method, url, headers, encoded), receive_timeout: @timeout_ms) do
       {:ok, %Finch.Response{status: status, body: resp_body}} when status in 200..299 ->

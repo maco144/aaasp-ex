@@ -1,6 +1,8 @@
 defmodule AaaspEx.Mcp.ServerPoolTest do
   use ExUnit.Case, async: false
 
+  import ExUnit.CaptureLog
+
   alias AaaspEx.Mcp.ServerPool
 
   # Answers 500 on http://down.test/, refuses initialize on http://refuses.test/
@@ -80,6 +82,19 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
 
       assert :ok = cleanup.()
     end
+  end
+
+  test "the server's URL is logged without its query string" do
+    spec = %{@up | url: "http://up.test/mcp?key=url-secret"}
+
+    log =
+      capture_log(fn ->
+        assert {:ok, [_], cleanup} = ServerPool.connect_and_resolve([spec], timeout: 500)
+        assert :ok = cleanup.()
+      end)
+
+    assert log =~ "connected to SSE http://up.test/mcp"
+    refute log =~ "url-secret"
   end
 
   test "a client that started but could not be used is stopped" do
