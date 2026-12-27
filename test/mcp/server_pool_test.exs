@@ -135,6 +135,53 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     assert :ok = cleanup.()
   end
 
+  # A stdio MCP server with one tool; writes its OS pid to the file in argv[1].
+  @writes_pid """
+  import json, os, sys
+
+  open(sys.argv[1], "w").write(str(os.getpid()))
+
+  for line in sys.stdin:
+      msg = json.loads(line)
+      if msg.get("method") == "initialize":
+          result = {"serverInfo": {"name": "pid"}}
+      elif msg.get("method") == "tools/list":
+          result = {"tools": [{"name": "noop", "inputSchema": {"type": "object"}}]}
+      else:
+          continue
+      sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\\n")
+      sys.stdout.flush()
+  """
+
+  test "a stdio server stops within a second when the process of the run is killed" do
+    pid_file = Path.join(System.tmp_dir!(), "aaasp-ex-pool-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm(pid_file) end)
+
+    test = self()
+
+    run =
+      spawn(fn ->
+        spec = %{command: "python3", args: ["-c", @writes_pid, pid_file]}
+        {:ok, tools, _cleanup} = ServerPool.connect_and_resolve([spec], timeout: 5_000)
+        send(test, {:connected, tools})
+        Process.sleep(:infinity)
+      end)
+
+    assert_receive {:connected, [%ReqLLM.Tool{name: "noop"}]}, 5_000
+    os_pid = File.read!(pid_file)
+    assert os_alive?(os_pid)
+
+    Process.exit(run, :kill)
+
+    assert Enum.any?(1..20, fn _ ->
+             Process.sleep(50)
+             not os_alive?(os_pid)
+           end)
+  end
+
+  defp os_alive?(os_pid),
+    do: match?({_, 0}, System.cmd("kill", ["-0", os_pid], stderr_to_stdout: true))
+
   defp clients do
     for pid <- Process.list(),
         {:dictionary, dict} <- [Process.info(pid, :dictionary)],

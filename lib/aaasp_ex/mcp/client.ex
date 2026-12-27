@@ -43,7 +43,9 @@ defmodule AaaspEx.Mcp.Client do
     :init,
     # calls that arrived before that answer, newest first, as
     # {kind, method, params, from, deadline}
-    :waiting
+    :waiting,
+    # monitor of the `:owner` process, or nil
+    :owner_ref
   ]
 
   # -- Public API --
@@ -54,6 +56,10 @@ defmodule AaaspEx.Mcp.Client do
   ## Options
 
     * `:transport` — `:stdio` (default) or `:sse`
+
+    * `:owner` — a pid; when that process exits, the client stops and its
+      server with it. Use it when the client must not outlive the process
+      that needs it, even if that process never calls `disconnect/1`
 
   ### Stdio options
     * `:command` — executable to spawn (required)
@@ -92,6 +98,7 @@ defmodule AaaspEx.Mcp.Client do
 
   @impl true
   def init(opts) do
+    owner_ref = if owner = Keyword.get(opts, :owner), do: Process.monitor(owner)
     transport_type = Keyword.get(opts, :transport, :stdio)
     {transport_mod, transport_opts} = build_transport_opts(transport_type, opts)
 
@@ -103,7 +110,8 @@ defmodule AaaspEx.Mcp.Client do
            pending: %{},
            server_info: nil,
            init: :pending,
-           waiting: []
+           waiting: [],
+           owner_ref: owner_ref
          },
          {:ok, state} <-
            request(
@@ -192,6 +200,10 @@ defmodule AaaspEx.Mcp.Client do
     end
 
     {:stop, {:transport_closed, status}, %{state | pending: %{}, waiting: []}}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{owner_ref: ref} = state) do
+    {:stop, :normal, state}
   end
 
   def handle_info(msg, state) do

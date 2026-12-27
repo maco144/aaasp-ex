@@ -67,6 +67,38 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
     assert response =~ "a page"
   end
 
+  # A custom tool whose callback exits, which ReqLLM lets end the run.
+  defmodule Exits do
+    def to_tool(_context) do
+      ReqLLM.Tool.new!(name: "exits", description: "Exits", parameter_schema: %{"type" => "object"}, callback: fn _ -> exit(:boom) end)
+    end
+  end
+
+  test "the MCP servers are disconnected when the loop ends with an exit" do
+    put_env(:aaasp_ex, :tools, %{"exits" => Exits})
+    put_env(:req_llm, :anthropic, base_url: "http://127.0.0.1:#{serve([message("tool_use", [%{type: "tool_use", id: "call_0", name: "exits", input: %{}}])])}")
+
+    agent_def = %AgentDef{
+      executor: "jido_react",
+      tools: ["exits"],
+      mcp_servers: [%{"transport" => "sse", "url" => "http://tools.test/", "prefix" => "remote_"}]
+    }
+
+    ctx = %RunContext{id: "run-1", prompt: "hi", tenant_id: "t-1"}
+    before = mcp_clients()
+
+    capture_log(fn -> assert catch_exit(JidoReAct.execute(ctx, agent_def, "sk-test")) == :boom end)
+
+    assert mcp_clients() -- before == []
+  end
+
+  defp mcp_clients do
+    for pid <- Process.list(),
+        {:dictionary, dict} <- [Process.info(pid, :dictionary)],
+        dict[:"$initial_call"] == {AaaspEx.Mcp.Client, :init, 1},
+        do: pid
+  end
+
   # The model makes `calls`, then says "done". Returns the tools it was offered and the answers it got.
   defp run(calls) do
     uses = for {{name, input}, i} <- Enum.with_index(calls), do: %{type: "tool_use", id: "call_#{i}", name: name, input: input}

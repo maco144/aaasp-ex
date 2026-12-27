@@ -40,28 +40,28 @@ defmodule AaaspEx.Executor.JidoReAct do
 
     # Connect to MCP servers and merge their tools
     {mcp_tools, mcp_cleanup} = resolve_mcp_tools(agent_def.mcp_servers || [])
-    tools = registry_tools ++ mcp_tools
+    try do
+      tools = registry_tools ++ mcp_tools
 
-    req_opts = [
-      # An HTTP error comes back at once. ReqLLM would wait as long as the provider's Retry-After says, even hours.
-      retry_statuses: [],
-      api_key:     api_key,
-      tools:       tools,
-      temperature: Map.get(model_cfg, "temperature", 0.7),
-      max_tokens:  Map.get(model_cfg, "max_tokens", 4096)
-    ]
+      req_opts = [
+        # An HTTP error comes back at once. ReqLLM would wait as long as the provider's Retry-After says, even hours.
+        retry_statuses: [],
+        api_key:     api_key,
+        tools:       tools,
+        temperature: Map.get(model_cfg, "temperature", 0.7),
+        max_tokens:  Map.get(model_cfg, "max_tokens", 4096)
+      ]
 
-    initial_context = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
+      initial_context = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
-    tool_names = Enum.map(tools, & &1.name)
-    Logger.info("[AaaspEx.JidoReAct] #{model_spec} tools=#{inspect(tool_names)} run=#{ctx.id}")
+      tool_names = Enum.map(tools, & &1.name)
+      Logger.info("[AaaspEx.JidoReAct] #{model_spec} tools=#{inspect(tool_names)} run=#{ctx.id}")
 
-    result = react_loop(model_spec, initial_context, tools, req_opts, 0, max_iter, nil)
-
-    # Clean up MCP connections after run completes
-    mcp_cleanup.()
-
-    result
+      react_loop(model_spec, initial_context, tools, req_opts, 0, max_iter, nil)
+    after
+      # Disconnect the MCP servers however the loop ends, also when it raises
+      mcp_cleanup.()
+    end
   end
 
   defp react_loop(_model, _context, _tools, _opts, iter, max, _usage) when iter >= max do
