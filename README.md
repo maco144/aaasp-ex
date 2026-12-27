@@ -106,7 +106,7 @@ agent_def = %AaaspEx.AgentDef{
   model_config: %{"provider" => "anthropic"},
   tools:        ["search_web"],
   mcp_servers: [
-    %{command: "npx", args: ["-y", "get-physics-done"], prefix: "physics_"},
+    %{command: "npx", args: ["-y", "get-physics-done"], env: [{"PATH", "/usr/local/bin:/usr/bin:/bin"}], prefix: "physics_"},
     %{transport: "sse", url: "https://mcp.example.com/mcp", prefix: "remote_"}
   ]
 }
@@ -118,6 +118,10 @@ Each server spec takes an optional `transport` (`"stdio"` — the default — or
 the transport-specific connection info (`command`/`args`/`env` for stdio, `url`/`headers`
 for SSE), and an optional `prefix` to namespace tool names when connecting to multiple
 servers.
+
+A stdio server starts with only the variables listed in its `env`: nothing is
+inherited from the environment of the host process, not even `PATH` or `HOME`.
+Pass whatever the server needs, e.g. `env: [{"PATH", "/usr/bin:/bin"}]`.
 
 For custom executors that want the same behavior, call
 `AaaspEx.Mcp.ServerPool.connect_and_resolve/2` directly — it returns

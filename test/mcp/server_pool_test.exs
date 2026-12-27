@@ -90,6 +90,36 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     assert clients() -- before == []
   end
 
+  # Lists one tool per environment variable it was started with.
+  @lists_env """
+  import sys, json, os
+
+  for line in sys.stdin:
+      msg = json.loads(line.strip())
+      if msg.get("method") == "initialize":
+          result = {"serverInfo": {"name": "env"}}
+      elif msg.get("method") == "tools/list":
+          result = {"tools": [{"name": k, "inputSchema": {"type": "object"}} for k in os.environ]}
+      else:
+          continue
+      sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\\n")
+      sys.stdout.flush()
+  """
+
+  test "a stdio server starts with only the variables its spec names" do
+    System.put_env("AAASP_EX_TEST_DUMMY", "1")
+    on_exit(fn -> System.delete_env("AAASP_EX_TEST_DUMMY") end)
+
+    spec = %{command: "python3", args: ["-c", @lists_env], env: [{"AAASP_EX_NAMED", "1"}]}
+
+    assert {:ok, tools, cleanup} = ServerPool.connect_and_resolve([spec], timeout: 2_000)
+
+    names = Enum.map(tools, & &1.name)
+    assert "AAASP_EX_NAMED" in names
+    refute "AAASP_EX_TEST_DUMMY" in names
+    assert :ok = cleanup.()
+  end
+
   defp clients do
     for pid <- Process.list(),
         {:dictionary, dict} <- [Process.info(pid, :dictionary)],
