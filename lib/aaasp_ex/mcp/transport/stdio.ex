@@ -50,7 +50,7 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
 
     case System.find_executable(command) do
       nil -> {:stop, {:executable_not_found, command}}
-      path -> {:ok, open_port(to_charlist(path), args, env, owner)}
+      path -> open_port(to_charlist(path), args, env, owner)
     end
   end
 
@@ -68,8 +68,16 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
     # nil if the program has already exited; there is then nothing to stop.
     os_pid = with {:os_pid, pid} <- Port.info(port, :os_pid), do: pid
 
-    %__MODULE__{port: port, os_pid: os_pid, owner: owner, buffer: ""}
+    {:ok, %__MODULE__{port: port, os_pid: os_pid, owner: owner, buffer: ""}}
+  rescue
+    # A failed Port.open (or env conversion) carries the server's arguments
+    # and env values in its stacktrace or message, so only the kind of error
+    # leaves this process: a POSIX code such as :eacces, else the exception.
+    e -> {:stop, {:port_open_failed, error_kind(e)}}
   end
+
+  defp error_kind(%ErlangError{original: code}) when is_atom(code), do: code
+  defp error_kind(e), do: e.__struct__
 
   # Port `:env` only adds to the inherited environment, so every inherited
   # variable the spec does not name is unset explicitly.
