@@ -65,7 +65,8 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
     ]
 
     port = Port.open({:spawn_executable, executable}, port_opts)
-    {:os_pid, os_pid} = Port.info(port, :os_pid)
+    # nil if the program has already exited; there is then nothing to stop.
+    os_pid = with {:os_pid, pid} <- Port.info(port, :os_pid), do: pid
 
     %__MODULE__{port: port, os_pid: os_pid, owner: owner, buffer: ""}
   end
@@ -127,7 +128,15 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
 
   # The BEAM starts every port program in a session of its own (setsid), so
   # its OS pid is also the id of a process group holding it and its children.
+  defp stop_process_group(nil), do: :ok
+
   defp stop_process_group(os_pid) do
+    if System.find_executable("kill"),
+      do: signal_process_group(os_pid),
+      else: Logger.warning("[MCP.Stdio] no kill command; server #{os_pid} may outlive its run")
+  end
+
+  defp signal_process_group(os_pid) do
     group = "-#{os_pid}"
 
     with false <- gone_within?(group, @grace_ms),
