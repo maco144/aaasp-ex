@@ -67,6 +67,29 @@ defmodule AaaspEx.HttpTest do
     end
   end
 
+  test "read_url and http_request log the URL without its query string" do
+    port = serve("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}")
+    url = "http://127.0.0.1:#{port}/data?api_key=query-secret#frag"
+
+    log =
+      capture_log(fn ->
+        assert {:ok, _} = ReadUrl.run(%{url: url}, %{})
+        assert {:ok, _} = HttpRequest.run(%{url: url}, %{})
+      end)
+
+    assert log =~ "fetching http://127.0.0.1:#{port}/data"
+    assert log =~ "get http://127.0.0.1:#{port}/data"
+    refute log =~ "query-secret"
+    refute log =~ "frag"
+  end
+
+  test "a URL for logs keeps scheme, host, port and path only" do
+    assert AaaspEx.Http.loggable_url("https://user:pw@api.test:8443/v1/x?token=t#f") ==
+             "https://api.test:8443/v1/x"
+
+    assert AaaspEx.Http.loggable_url("https://api.test/") == "https://api.test/"
+  end
+
   # read_url, http_request and a remote MCP server
   defp request_all(url) do
     {:ok, transport} = Sse.start_link(url: url, owner: self())

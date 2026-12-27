@@ -21,7 +21,7 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
   @impl true
   def run(%{url: url} = params, _context) do
     max_chars = Map.get(params, :max_chars, @default_max_chars)
-    Logger.info("[AaaspEx.ReadUrl] fetching #{url}")
+    Logger.info("[AaaspEx.ReadUrl] fetching #{AaaspEx.Http.loggable_url(url)}")
 
     headers = [
       {"user-agent", "Mozilla/5.0 (compatible; AaaspEx/1.0)"},
