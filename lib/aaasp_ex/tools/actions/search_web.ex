@@ -38,7 +38,7 @@ defmodule AaaspEx.Tools.Actions.SearchWeb do
   end
 
   @doc "Returns a ReqLLM.Tool with a live callback for use in ReAct loops."
-  def to_tool(tool_context \\ %{}) do
+  def to_tool(tool_context) do
     ReqLLM.Tool.new!(
       name: "search_web",
       description: "Search the web for current information on a topic or question",

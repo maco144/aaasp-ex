@@ -45,7 +45,7 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
   end
 
   @doc "Returns a ReqLLM.Tool with a live callback for use in ReAct loops."
-  def to_tool(tool_context \\ %{}) do
+  def to_tool(tool_context) do
     ReqLLM.Tool.new!(
       name: "http_request",
       description: "Make an HTTP GET or POST request to an external API",
