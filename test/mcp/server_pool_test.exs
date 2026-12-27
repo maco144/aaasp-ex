@@ -44,14 +44,18 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
   @up %{transport: "sse", url: "http://up.test/", prefix: "up_"}
   @answers_500 %{transport: "sse", url: "http://down.test/"}
   @missing_command %{command: "aaasp-ex-no-such-command"}
+  @exits_at_once %{command: "true"}
+  @stalls %{command: "sleep", args: ["5"]}
 
   for {name, spec} <- [
         {"a server that answers 500", @answers_500},
-        {"a command that does not exist", @missing_command}
+        {"a command that does not exist", @missing_command},
+        {"a server that exits at once", @exits_at_once},
+        {"a server that never answers", @stalls}
       ] do
     test "#{name} is left out and the other servers still work" do
       assert {:ok, tools, cleanup} =
-               ServerPool.connect_and_resolve([unquote(Macro.escape(spec)), @up], timeout: 2_000)
+               ServerPool.connect_and_resolve([unquote(Macro.escape(spec)), @up], timeout: 500)
 
       assert [%ReqLLM.Tool{name: "up_greet"}] = tools
       assert :ok = cleanup.()
@@ -59,9 +63,24 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
 
     test "#{name} alone gives no tools and the caller lives on" do
       assert {:ok, [], cleanup} =
-               ServerPool.connect_and_resolve([unquote(Macro.escape(spec))], timeout: 2_000)
+               ServerPool.connect_and_resolve([unquote(Macro.escape(spec))], timeout: 500)
 
       assert :ok = cleanup.()
     end
+  end
+
+  test "a client that started but could not be used is stopped" do
+    before = clients()
+
+    assert {:ok, [], _cleanup} = ServerPool.connect_and_resolve([@stalls], timeout: 300)
+
+    assert clients() -- before == []
+  end
+
+  defp clients do
+    for pid <- Process.list(),
+        {:dictionary, dict} <- [Process.info(pid, :dictionary)],
+        dict[:"$initial_call"] == {AaaspEx.Mcp.Client, :init, 1},
+        do: pid
   end
 end

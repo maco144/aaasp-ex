@@ -90,34 +90,38 @@ defmodule AaaspEx.Mcp.ServerPool do
   # Runs in its own task. The client is linked to that task, so a server that
   # dies while connecting would take the task, and with it the caller of
   # `connect_and_resolve/2`, down. Trapping exits and catching a call that
-  # exits turns both into an `{:error, _}` that is logged like any other.
+  # exits turns both into an `{:error, _}` that is logged like any other. A
+  # client that started but could not be used is stopped, not left running.
   defp connect_one(spec, timeout) do
     Process.flag(:trap_exit, true)
+    transport = Map.get(spec, :transport, Map.get(spec, "transport", "stdio"))
 
-    try do
-      do_connect_one(spec, timeout)
-    catch
-      :exit, reason -> {:error, reason}
+    with {:ok, pid} <- Client.start_link(build_client_opts(transport, spec)) do
+      case resolve_tools(pid, spec, transport, timeout) do
+        {:ok, _} = ok ->
+          ok
+
+        error ->
+          Process.exit(pid, :kill)
+          error
+      end
     end
   end
 
-  defp do_connect_one(spec, timeout) do
-    transport = Map.get(spec, :transport, Map.get(spec, "transport", "stdio"))
+  defp resolve_tools(pid, spec, transport, timeout) do
     prefix = Map.get(spec, :prefix, Map.get(spec, "prefix", ""))
 
-    client_opts = build_client_opts(transport, spec)
-
-    with {:ok, pid} <- Client.start_link(client_opts),
-         :ok <- wait_for_init(pid),
+    with :ok <- wait_for_init(pid),
          {:ok, mcp_tools} <- Client.list_tools(pid, timeout) do
       tools = ToolBridge.to_tools(mcp_tools, pid, prefix: prefix, timeout: timeout)
-
       label = transport_label(transport, spec)
 
       Logger.info("[MCP.ServerPool] connected to #{label} — #{length(tools)} tools discovered")
 
       {:ok, %{pid: pid, tools: tools, label: label}}
     end
+  catch
+    :exit, reason -> {:error, reason}
   end
 
   defp build_client_opts("sse", spec) do

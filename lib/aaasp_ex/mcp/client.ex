@@ -108,6 +108,7 @@ defmodule AaaspEx.Mcp.Client do
            ) do
       {:ok, state}
     else
+      {:error, reason, _state} -> {:stop, reason}
       {:error, reason} -> {:stop, reason}
     end
   end
@@ -245,14 +246,13 @@ defmodule AaaspEx.Mcp.Client do
   end
 
   # Sends a JSON-RPC request and waits for its answer under `pending`. A request
-  # the transport could not deliver (an HTTP error, a closed port) is not
+  # the transport could not deliver (an HTTP error, for example) is not
   # registered, so its caller gets the error at once instead of a timeout.
   defp request(state, method, params, pending) do
     {id, state} = next_id(state)
 
     case send_rpc(state, %{jsonrpc: "2.0", id: id, method: method, params: params}) do
       :ok -> {:ok, %{state | pending: Map.put(state.pending, id, pending)}}
-      {:error, reason} when pending == :initialize -> {:error, reason}
       {:error, reason} -> {:error, reason, state}
     end
   end
