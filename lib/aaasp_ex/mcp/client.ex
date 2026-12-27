@@ -41,7 +41,8 @@ defmodule AaaspEx.Mcp.Client do
     :server_info,
     # :pending until the server answers `initialize`, then :ok or {:error, error}
     :init,
-    # calls that arrived before that answer, newest first, as {kind, method, params, from}
+    # calls that arrived before that answer, newest first, as
+    # {kind, method, params, from, deadline}
     :waiting
   ]
 
@@ -69,13 +70,17 @@ defmodule AaaspEx.Mcp.Client do
 
   @doc "List tools exposed by the connected MCP server."
   def list_tools(client, timeout \\ @call_timeout) do
-    GenServer.call(client, :list_tools, timeout)
+    GenServer.call(client, {:list_tools, deadline(timeout)}, timeout)
   end
 
   @doc "Call a tool on the MCP server with the given arguments."
   def call_tool(client, tool_name, arguments \\ %{}, timeout \\ @call_timeout) do
-    GenServer.call(client, {:call_tool, tool_name, arguments}, timeout)
+    GenServer.call(client, {:call_tool, tool_name, arguments, deadline(timeout)}, timeout)
   end
+
+  # When the caller stops waiting, in monotonic milliseconds.
+  defp deadline(:infinity), do: :infinity
+  defp deadline(timeout), do: System.monotonic_time(:millisecond) + timeout
 
   @doc "Gracefully disconnect from the MCP server."
   def disconnect(client) do
@@ -118,37 +123,43 @@ defmodule AaaspEx.Mcp.Client do
   end
 
   @impl true
-  def handle_call(:list_tools, from, state) do
-    call_server(state, :list_tools, "tools/list", %{}, from)
+  def handle_call({:list_tools, deadline}, from, state) do
+    call_server(state, {:list_tools, "tools/list", %{}, from, deadline})
   end
 
-  def handle_call({:call_tool, name, arguments}, from, state) do
-    call_server(state, :call_tool, "tools/call", %{name: name, arguments: arguments}, from)
+  def handle_call({:call_tool, name, arguments, deadline}, from, state) do
+    params = %{name: name, arguments: arguments}
+    call_server(state, {:call_tool, "tools/call", params, from, deadline})
   end
 
   # A call made before the server has answered `initialize` waits for that
   # answer; once `initialize` has failed, every call fails with that error.
-  defp call_server(%{init: :pending} = state, kind, method, params, from) do
-    {:noreply, %{state | waiting: [{kind, method, params, from} | state.waiting]}}
+  defp call_server(%{init: :pending} = state, call) do
+    {:noreply, %{state | waiting: [call | state.waiting]}}
   end
 
-  defp call_server(%{init: :ok} = state, kind, method, params, from) do
+  defp call_server(%{init: :ok} = state, {kind, method, params, from, _deadline}) do
     case request(state, method, params, {kind, from}) do
       {:ok, state} -> {:noreply, state}
       {:error, reason, state} -> {:reply, {:error, reason}, state}
     end
   end
 
-  defp call_server(%{init: {:error, error}} = state, _kind, _method, _params, _from) do
+  defp call_server(%{init: {:error, error}} = state, _call) do
     {:reply, {:error, {:initialize_failed, error}}, state}
   end
 
-  # Settles the calls that were waiting for `initialize`, oldest first.
+  # Settles the calls that were waiting for `initialize`, oldest first. A call
+  # whose caller has already timed out is dropped, so that a tool does not run
+  # after its caller gave up on it.
   defp release_waiting(state) do
+    now = System.monotonic_time(:millisecond)
+
     state.waiting
     |> Enum.reverse()
-    |> Enum.reduce(%{state | waiting: []}, fn {kind, method, params, from}, state ->
-      case call_server(state, kind, method, params, from) do
+    |> Enum.filter(fn {_, _, _, _, deadline} -> deadline == :infinity or deadline > now end)
+    |> Enum.reduce(%{state | waiting: []}, fn {_, _, _, from, _} = call, state ->
+      case call_server(state, call) do
         {:noreply, state} ->
           state
 
@@ -175,7 +186,7 @@ defmodule AaaspEx.Mcp.Client do
       end
     end
 
-    for {_kind, _method, _params, from} <- state.waiting do
+    for {_kind, _method, _params, from, _deadline} <- state.waiting do
       GenServer.reply(from, {:error, :transport_closed})
     end
 

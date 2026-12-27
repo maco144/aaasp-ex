@@ -47,6 +47,26 @@ defmodule AaaspEx.Mcp.ClientTest do
           sys.stdout.flush()
   """
 
+  # Answers initialize after 300 ms; writes the file in argv[1] on a tools/call.
+  @slow_init """
+  import sys, json, time
+
+  def send(msg):
+      sys.stdout.write(json.dumps(msg) + "\\n")
+      sys.stdout.flush()
+
+  for line in sys.stdin:
+      msg = json.loads(line.strip())
+      if msg.get("method") == "initialize":
+          time.sleep(0.3)
+          send({"jsonrpc": "2.0", "id": msg["id"], "result": {"serverInfo": {"name": "slow"}}})
+      elif msg.get("method") == "tools/list":
+          send({"jsonrpc": "2.0", "id": msg["id"], "result": {"tools": []}})
+      elif msg.get("method") == "tools/call":
+          open(sys.argv[1], "w").close()
+          send({"jsonrpc": "2.0", "id": msg["id"], "result": {"content": []}})
+  """
+
   describe "start_link/1" do
     test "connects to a stdio MCP server and can list/call tools" do
       {:ok, client} =
@@ -96,6 +116,18 @@ defmodule AaaspEx.Mcp.ClientTest do
 
       assert {:error, {:initialize_failed, %{"code" => -32602}}} =
                Client.call_tool(client, "greet", %{"name" => "Claude"})
+
+      Client.disconnect(client)
+    end
+
+    @tag :tmp_dir
+    test "a call whose caller timed out before initialize is not sent", %{tmp_dir: dir} do
+      called = Path.join(dir, "called")
+      {:ok, client} = Client.start_link(command: "python3", args: ["-c", @slow_init, called])
+
+      assert {:timeout, _} = catch_exit(Client.call_tool(client, "greet", %{}, 50))
+      assert {:ok, []} = Client.list_tools(client)
+      refute File.exists?(called)
 
       Client.disconnect(client)
     end
