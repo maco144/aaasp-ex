@@ -44,7 +44,7 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
   end
 
   @doc "Returns a ReqLLM.Tool with a live callback for use in ReAct loops."
-  def to_tool(tool_context \\ %{}) do
+  def to_tool(tool_context) do
     ReqLLM.Tool.new!(
       name: "read_url",
       description: "Fetch the text content of a web page or URL",

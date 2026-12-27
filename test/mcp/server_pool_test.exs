@@ -84,8 +84,8 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     end
   end
 
-  test "the server's URL is logged without its query string" do
-    spec = %{@up | url: "http://up.test/mcp?key=url-secret"}
+  test "the server's URL is logged with its host only" do
+    spec = %{@up | url: "http://up.test/path-secret?key=url-secret"}
 
     log =
       capture_log(fn ->
@@ -93,7 +93,8 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
         assert :ok = cleanup.()
       end)
 
-    assert log =~ "connected to SSE http://up.test/mcp"
+    assert log =~ "connected to SSE http://up.test —"
+    refute log =~ "path-secret"
     refute log =~ "url-secret"
   end
 
@@ -133,6 +134,19 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     assert "AAASP_EX_NAMED" in names
     refute "AAASP_EX_TEST_DUMMY" in names
     assert :ok = cleanup.()
+  end
+
+  test "a stdio server is logged by its command, without its arguments" do
+    spec = %{command: "python3", args: ["-c", @lists_env, "--key=arg-secret"], env: []}
+
+    log =
+      capture_log(fn ->
+        assert {:ok, _tools, cleanup} = ServerPool.connect_and_resolve([spec], timeout: 2_000)
+        assert :ok = cleanup.()
+      end)
+
+    assert log =~ "connected to python3 —"
+    refute log =~ "arg-secret"
   end
 
   # A stdio MCP server with one tool; writes its OS pid to the file in argv[1].
@@ -177,6 +191,32 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
              Process.sleep(50)
              not os_alive?(os_pid)
            end)
+  end
+
+  # Like @writes_pid, but keeps running for a minute after its stdin closes.
+  @ignores_eof @writes_pid <>
+                 """
+                 import time
+                 time.sleep(60)
+                 """
+
+  test "a stdio server that ignores EOF is killed, even behind a wrapper" do
+    pid_file = Path.join(System.tmp_dir!(), "aaasp-ex-pool-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm(pid_file) end)
+
+    # `; true` keeps sh running as the parent rather than exec-ing python.
+    python = System.find_executable("python3")
+    wrapper = ~s("$0" -c "$1" "$2"; true)
+    spec = %{command: "sh", args: ["-c", wrapper, python, @ignores_eof, pid_file]}
+
+    assert {:ok, [%ReqLLM.Tool{name: "noop"}], cleanup} =
+             ServerPool.connect_and_resolve([spec], timeout: 5_000)
+
+    os_pid = File.read!(pid_file)
+    assert os_alive?(os_pid)
+
+    assert :ok = cleanup.()
+    refute os_alive?(os_pid)
   end
 
   defp os_alive?(os_pid),

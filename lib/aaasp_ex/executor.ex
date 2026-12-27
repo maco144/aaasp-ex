@@ -3,7 +3,9 @@ defmodule AaaspEx.Executor do
   Behaviour and dispatcher for agent execution backends.
 
   Each backend implements `execute/4` and returns
-  `{:ok, result, usage} | {:error, reason}`.
+  `{:ok, result, usage} | {:error, reason} | {:error, reason, usage}`.
+  A backend returns `{:error, reason, usage}` when the run fails after it
+  used tokens, so they can still be counted.
 
   The backend is selected from `agent_def.executor`. Defaults to `jido_direct`.
 
@@ -25,7 +27,10 @@ defmodule AaaspEx.Executor do
 
   alias AaaspEx.{RunContext, AgentDef}
 
-  @type result :: {:ok, String.t(), map() | nil} | {:error, term()}
+  @type result ::
+          {:ok, String.t(), map() | nil}
+          | {:error, term()}
+          | {:error, term(), map() | nil}
 
   @callback execute(
               ctx       :: RunContext.t(),
@@ -36,8 +41,7 @@ defmodule AaaspEx.Executor do
 
   @doc """
   Streaming variant. Calls `publish_fn.(chunk_text)` for each token as it
-  arrives, then returns the same `{:ok, full_result, usage} | {:error, reason}`
-  as `execute/4`.
+  arrives, then returns the same result as `execute/4`.
 
   Backends that don't implement this callback fall back to a single publish
   of the full result after completion.
@@ -104,6 +108,28 @@ defmodule AaaspEx.Executor do
 
     system ++ context ++ [%{role: "user", content: user_prompt}]
   end
+
+  @doc """
+  The `"provider:model"` spec ReqLLM takes, from `model_config`. The
+  provider defaults to `"anthropic"`, the model to `default_model/1`.
+  """
+  @spec model_spec(map()) :: String.t()
+  def model_spec(model_cfg) do
+    provider = Map.get(model_cfg, "provider", "anthropic")
+    "#{provider}:#{Map.get(model_cfg, "model", default_model(provider))}"
+  end
+
+  @doc """
+  The model used when `model_config` names a provider but no `"model"`.
+  Providers not listed here get `"gpt-4o-mini"`.
+  """
+  @spec default_model(String.t()) :: String.t()
+  def default_model("anthropic"), do: "claude-haiku-4-5-20251001"
+  def default_model("openai"),    do: "gpt-4o-mini"
+  def default_model("groq"),      do: "llama-3.1-8b-instant"
+  def default_model("deepseek"),  do: "deepseek-chat"
+  def default_model("together"),  do: "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo"
+  def default_model(_),           do: "gpt-4o-mini"
 
   defp normalize_messages(messages) do
     Enum.map(messages, fn msg ->

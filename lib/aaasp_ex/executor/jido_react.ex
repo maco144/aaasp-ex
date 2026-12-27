@@ -17,6 +17,10 @@ defmodule AaaspEx.Executor.JidoReAct do
   | `max_iterations` | `10`        |
   | `temperature`    | `0.7`       |
   | `max_tokens`     | `4096`      |
+
+  When the loop reaches `max_iterations` or an LLM call fails, it returns
+  `{:error, reason, usage}`, with the usage of the calls made so far
+  (`nil` when no call returned usage).
   """
 
   @behaviour AaaspEx.Executor
@@ -30,9 +34,7 @@ defmodule AaaspEx.Executor.JidoReAct do
   @impl AaaspEx.Executor
   def execute(ctx, agent_def, api_key, opts \\ []) do
     model_cfg  = agent_def.model_config || %{}
-    provider   = Map.get(model_cfg, "provider", "anthropic")
-    model      = Map.get(model_cfg, "model", default_model(provider))
-    model_spec = "#{provider}:#{model}"
+    model_spec = AaaspEx.Executor.model_spec(model_cfg)
     max_iter   = Map.get(model_cfg, "max_iterations", @default_max_iterations)
 
     tool_context = %{api_key: api_key, tenant_id: ctx.tenant_id}
@@ -64,9 +66,10 @@ defmodule AaaspEx.Executor.JidoReAct do
     end
   end
 
-  defp react_loop(_model, _context, _tools, _opts, iter, max, _usage) when iter >= max do
+  # A run that fails still returns the tokens its calls used: `{:error, reason, usage}`.
+  defp react_loop(_model, _context, _tools, _opts, iter, max, usage_acc) when iter >= max do
     Logger.warning("[AaaspEx.JidoReAct] max_iterations=#{max} reached, stopping")
-    {:error, :max_iterations_exceeded}
+    {:error, :max_iterations_exceeded, normalize_usage(usage_acc)}
   end
 
   defp react_loop(model_spec, context, tools, opts, iter, max, usage_acc) do
@@ -85,7 +88,7 @@ defmodule AaaspEx.Executor.JidoReAct do
 
       {:error, reason} ->
         Logger.error("[AaaspEx.JidoReAct] LLM call failed: #{inspect(reason)}")
-        {:error, reason}
+        {:error, reason, normalize_usage(usage_acc)}
     end
   end
 
@@ -119,20 +122,10 @@ defmodule AaaspEx.Executor.JidoReAct do
 
   defp resolve_mcp_tools([]), do: {[], fn -> :ok end}
 
+  # The pool always answers :ok: a server that cannot connect is logged there and left out.
   defp resolve_mcp_tools(server_specs) do
-    case ServerPool.connect_and_resolve(server_specs) do
-      {:ok, tools, cleanup} ->
-        Logger.info("[AaaspEx.JidoReAct] MCP: #{length(tools)} tools from #{length(server_specs)} server(s)")
-        {tools, cleanup}
-
-      {:error, reason} ->
-        Logger.warning("[AaaspEx.JidoReAct] MCP connection failed: #{inspect(reason)}")
-        {[], fn -> :ok end}
-    end
+    {:ok, tools, cleanup} = ServerPool.connect_and_resolve(server_specs)
+    Logger.info("[AaaspEx.JidoReAct] MCP: #{length(tools)} tools from #{length(server_specs)} server(s)")
+    {tools, cleanup}
   end
-
-  defp default_model("anthropic"), do: "claude-haiku-4-5-20251001"
-  defp default_model("openai"),    do: "gpt-4o-mini"
-  defp default_model("groq"),      do: "llama-3.1-8b-instant"
-  defp default_model(_),           do: "gpt-4o-mini"
 end

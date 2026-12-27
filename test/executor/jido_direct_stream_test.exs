@@ -49,7 +49,7 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
 
     assert {:error, %{status: 429}} = stream([refusal])
     assert {:error, %{status: 429}} = run(JidoDirect, :execute, [refusal], [])
-    assert {:error, %{status: 429}} = run(AaaspEx.Executor.JidoReAct, :execute, [refusal], [])
+    assert {:error, %{status: 429}, nil} = run(AaaspEx.Executor.JidoReAct, :execute, [refusal], [])
   end
 
   defp stream(parts) do

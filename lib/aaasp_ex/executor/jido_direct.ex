@@ -25,9 +25,7 @@ defmodule AaaspEx.Executor.JidoDirect do
   @impl AaaspEx.Executor
   def execute(ctx, agent_def, api_key, opts \\ []) do
     model_cfg  = agent_def.model_config || %{}
-    provider   = Map.get(model_cfg, "provider", "anthropic")
-    model      = Map.get(model_cfg, "model", default_model(provider))
-    model_spec = "#{provider}:#{model}"
+    model_spec = AaaspEx.Executor.model_spec(model_cfg)
     messages   = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
     req_opts = [
@@ -52,9 +50,7 @@ defmodule AaaspEx.Executor.JidoDirect do
   @impl AaaspEx.Executor
   def stream_execute(ctx, agent_def, api_key, publish_fn, opts \\ []) do
     model_cfg  = agent_def.model_config || %{}
-    provider   = Map.get(model_cfg, "provider", "anthropic")
-    model      = Map.get(model_cfg, "model", default_model(provider))
-    model_spec = "#{provider}:#{model}"
+    model_spec = AaaspEx.Executor.model_spec(model_cfg)
     messages   = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
     req_opts = [
@@ -122,11 +118,4 @@ defmodule AaaspEx.Executor.JidoDirect do
       "output_tokens" => Map.get(usage, :output_tokens, 0)
     }
   end
-
-  defp default_model("anthropic"), do: "claude-haiku-4-5-20251001"
-  defp default_model("openai"),    do: "gpt-4o-mini"
-  defp default_model("deepseek"),  do: "deepseek-chat"
-  defp default_model("groq"),      do: "llama-3.1-8b-instant"
-  defp default_model("together"),  do: "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo"
-  defp default_model(_),           do: "gpt-4o-mini"
 end

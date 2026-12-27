@@ -92,6 +92,29 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
     assert mcp_clients() -- before == []
   end
 
+  test "a run that reaches max_iterations returns the usage of its calls" do
+    use_tool = message("tool_use", [%{type: "tool_use", id: "call_0", name: "search_web", input: %{"query" => "elixir"}}])
+    put_env(:req_llm, :anthropic, base_url: "http://127.0.0.1:#{serve([use_tool, use_tool])}")
+
+    agent_def = %AgentDef{executor: "jido_react", tools: ["search_web"], model_config: %{"max_iterations" => 2}}
+    ctx = %RunContext{id: "run-1", prompt: "hi", tenant_id: "t-1"}
+
+    assert {{:error, :max_iterations_exceeded, %{"input_tokens" => 6, "output_tokens" => 4}}, _log} =
+             with_log(fn -> JidoReAct.execute(ctx, agent_def, "sk-test") end)
+  end
+
+  test "a run whose LLM call fails returns the usage of the calls before it" do
+    use_tool = message("tool_use", [%{type: "tool_use", id: "call_0", name: "search_web", input: %{"query" => "elixir"}}])
+    failure = {500, Jason.encode!(%{type: "error", error: %{type: "api_error", message: "overloaded"}})}
+    put_env(:req_llm, :anthropic, base_url: "http://127.0.0.1:#{serve([use_tool, failure])}")
+
+    agent_def = %AgentDef{executor: "jido_react", tools: ["search_web"]}
+    ctx = %RunContext{id: "run-1", prompt: "hi", tenant_id: "t-1"}
+
+    assert {{:error, _reason, %{"input_tokens" => 3, "output_tokens" => 2}}, _log} =
+             with_log(fn -> JidoReAct.execute(ctx, agent_def, "sk-test") end)
+  end
+
   defp mcp_clients do
     for pid <- Process.list(),
         {:dictionary, dict} <- [Process.info(pid, :dictionary)],
@@ -136,7 +159,7 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
     })
   end
 
-  # Gives one answer per connection, and sends the test what was asked.
+  # Gives one answer per connection, and sends the test what was asked. An answer is a body or `{status, body}`.
   defp serve(answers) do
     test = self()
     {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
@@ -146,13 +169,14 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
       {Task,
        fn ->
          for answer <- answers do
+           {status, answer} = if is_tuple(answer), do: answer, else: {200, answer}
            {:ok, socket} = :gen_tcp.accept(listener)
            send(test, {:asked, socket |> read("") |> Jason.decode!()})
 
            :ok =
              :gen_tcp.send(
                socket,
-               "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: #{byte_size(answer)}\r\n\r\n#{answer}"
+               "HTTP/1.1 #{status} X\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: #{byte_size(answer)}\r\n\r\n#{answer}"
              )
 
            :gen_tcp.close(socket)
