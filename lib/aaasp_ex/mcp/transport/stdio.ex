@@ -3,6 +3,9 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
   MCP transport over stdio — spawns a local process and communicates
   via newline-delimited JSON on stdin/stdout.
 
+  The process starts with only the environment variables given in `:env`;
+  nothing is inherited from the BEAM's own environment (not even `PATH`).
+
   Incoming messages are forwarded to the `owner` process as
   `{:mcp_message, map()}`.
   """
@@ -50,13 +53,26 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
       :exit_status,
       :use_stdio,
       {:args, args},
-      {:env, Enum.map(env, fn {k, v} -> {to_charlist(k), to_charlist(v)} end)},
+      {:env, port_env(env)},
       {:line, 1_048_576}
     ]
 
     port = Port.open({:spawn_executable, executable}, port_opts)
 
     %__MODULE__{port: port, owner: owner, buffer: ""}
+  end
+
+  # Port `:env` only adds to the inherited environment, so every inherited
+  # variable the spec does not name is unset explicitly.
+  defp port_env(env) do
+    named = Map.new(env, fn {k, v} -> {to_string(k), to_string(v)} end)
+
+    unset =
+      for name <- Map.keys(System.get_env()), not Map.has_key?(named, name) do
+        {to_charlist(name), false}
+      end
+
+    unset ++ Enum.map(named, fn {k, v} -> {to_charlist(k), to_charlist(v)} end)
   end
 
   @impl true

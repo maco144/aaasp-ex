@@ -119,6 +119,10 @@ the transport-specific connection info (`command`/`args`/`env` for stdio, `url`/
 for SSE), and an optional `prefix` to namespace tool names when connecting to multiple
 servers.
 
+A stdio server starts with only the variables listed in its `env`: nothing is
+inherited from the environment of the host process, not even `PATH` or `HOME`.
+Pass whatever the server needs, e.g. `env: [{"PATH", "/usr/bin:/bin"}]`.
+
 For custom executors that want the same behavior, call
 `AaaspEx.Mcp.ServerPool.connect_and_resolve/2` directly — it returns
 `{:ok, tools, cleanup_fn}` for a list of server specs.
