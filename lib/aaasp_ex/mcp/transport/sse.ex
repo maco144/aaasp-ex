@@ -69,9 +69,10 @@ defmodule AaaspEx.Mcp.Transport.Sse do
         handle_response(content_type, body, state)
         {:reply, :ok, maybe_start_sse_listener(state, resp_headers)}
 
-      {:ok, %Finch.Response{status: status, body: body}} ->
-        Logger.warning("[MCP.SSE] POST failed: HTTP #{status} #{String.slice(body, 0, 200)}")
-        {:reply, {:error, {:http_error, status, body}}, state}
+      # An error page can repeat what was sent, headers included: keep only the status.
+      {:ok, %Finch.Response{status: status}} ->
+        Logger.warning("[MCP.SSE] POST failed: HTTP #{status}")
+        {:reply, {:error, {:http_error, status}}, state}
 
       {:error, reason} ->
         Logger.warning("[MCP.SSE] POST failed: #{inspect(reason)}")

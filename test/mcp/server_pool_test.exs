@@ -12,7 +12,7 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
 
     @impl true
     def request(%Finch.Request{host: "down.test"}, _opts) do
-      {:ok, %Finch.Response{status: 500, headers: [], body: "internal error"}}
+      {:ok, %Finch.Response{status: 500, headers: [], body: "internal error page-secret"}}
     end
 
     def request(%Finch.Request{host: "refuses.test", body: body}, _opts) do
@@ -96,6 +96,19 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     assert log =~ "connected to SSE http://up.test —"
     refute log =~ "path-secret"
     refute log =~ "url-secret"
+  end
+
+  test "a server that answers with an HTTP error is logged by its status only" do
+    log =
+      capture_log(fn ->
+        assert {:ok, [], cleanup} = ServerPool.connect_and_resolve([@answers_500], timeout: 500)
+        assert :ok = cleanup.()
+        Logger.flush()
+      end)
+
+    assert log =~ "HTTP 500"
+    assert log =~ "server failed to connect"
+    refute log =~ "page-secret"
   end
 
   test "a client that started but could not be used is stopped" do

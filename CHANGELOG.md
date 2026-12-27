@@ -5,6 +5,7 @@
 - **Changed:** needs Elixir 1.17 or later, as `format_status/1` does
 - `read_url`, `http_request`, `ServerPool` and crash reports of the SSE transport log a URL as scheme, host and port only. The path is left out too, as some APIs put keys in it
 - `ServerPool` logs a stdio MCP server by its command, without its arguments
+- **Changed:** when an MCP server answers a POST with an HTTP error, the SSE transport returns `{:error, {:http_error, status}}`, without the body, and logs only the status. The error page can repeat what was sent, and it was logged by the SSE transport, `ServerPool` and `ToolBridge`
 
 ## 0.3.0 (2026-12-27)
 
