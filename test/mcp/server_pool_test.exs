@@ -1,6 +1,8 @@
 defmodule AaaspEx.Mcp.ServerPoolTest do
   use ExUnit.Case, async: false
 
+  import ExUnit.CaptureLog
+
   alias AaaspEx.Mcp.ServerPool
 
   # Answers 500 on http://down.test/, refuses initialize on http://refuses.test/
@@ -82,12 +84,55 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     end
   end
 
+  test "the server's URL is logged without its query string" do
+    spec = %{@up | url: "http://up.test/mcp?key=url-secret"}
+
+    log =
+      capture_log(fn ->
+        assert {:ok, [_], cleanup} = ServerPool.connect_and_resolve([spec], timeout: 500)
+        assert :ok = cleanup.()
+      end)
+
+    assert log =~ "connected to SSE http://up.test/mcp"
+    refute log =~ "url-secret"
+  end
+
   test "a client that started but could not be used is stopped" do
     before = clients()
 
     assert {:ok, [], _cleanup} = ServerPool.connect_and_resolve([@stalls], timeout: 300)
 
     assert clients() -- before == []
+  end
+
+  # Lists one tool per environment variable it was started with.
+  @lists_env """
+  import sys, json, os
+
+  for line in sys.stdin:
+      msg = json.loads(line.strip())
+      if msg.get("method") == "initialize":
+          result = {"serverInfo": {"name": "env"}}
+      elif msg.get("method") == "tools/list":
+          result = {"tools": [{"name": k, "inputSchema": {"type": "object"}} for k in os.environ]}
+      else:
+          continue
+      sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\\n")
+      sys.stdout.flush()
+  """
+
+  test "a stdio server starts with only the variables its spec names" do
+    System.put_env("AAASP_EX_TEST_DUMMY", "1")
+    on_exit(fn -> System.delete_env("AAASP_EX_TEST_DUMMY") end)
+
+    spec = %{command: "python3", args: ["-c", @lists_env], env: [{"AAASP_EX_NAMED", "1"}]}
+
+    assert {:ok, tools, cleanup} = ServerPool.connect_and_resolve([spec], timeout: 2_000)
+
+    names = Enum.map(tools, & &1.name)
+    assert "AAASP_EX_NAMED" in names
+    refute "AAASP_EX_TEST_DUMMY" in names
+    assert :ok = cleanup.()
   end
 
   # A stdio MCP server with one tool; writes its OS pid to the file in argv[1].

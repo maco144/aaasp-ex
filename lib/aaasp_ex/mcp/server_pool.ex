@@ -148,7 +148,7 @@ defmodule AaaspEx.Mcp.ServerPool do
   end
 
   defp transport_label("sse", spec),
-    do: "SSE #{Map.get(spec, :url) || Map.get(spec, "url", "?")}"
+    do: "SSE #{AaaspEx.Http.loggable_url(Map.get(spec, :url) || Map.get(spec, "url", "?"))}"
 
   defp transport_label(_, spec) do
     command = Map.get(spec, :command) || Map.get(spec, "command", "?")

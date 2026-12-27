@@ -64,7 +64,8 @@ defmodule AaaspEx.Mcp.Client do
   ### Stdio options
     * `:command` — executable to spawn (required)
     * `:args` — list of command arguments (default: `[]`)
-    * `:env` — list of `{key, value}` env vars (default: `[]`)
+    * `:env` — list of `{key, value}` env vars (default: `[]`); the process
+      gets only these, nothing from the BEAM environment
 
   ### SSE options
     * `:url` — HTTP endpoint URL (required)

@@ -21,4 +21,13 @@ defmodule AaaspEx.Http do
       client -> client.request(request, opts)
     end
   end
+
+  @doc """
+  The URL as it may appear in logs: scheme, host, port and path. The query string, fragment and user info are left
+  out, as they can carry keys.
+  """
+  @spec loggable_url(String.t()) :: String.t()
+  def loggable_url(url) when is_binary(url) do
+    URI.to_string(%{URI.parse(url) | query: nil, fragment: nil, userinfo: nil})
+  end
 end
