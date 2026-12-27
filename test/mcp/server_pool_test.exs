@@ -149,6 +149,21 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
     refute log =~ "arg-secret"
   end
 
+  test "a stdio server that fails to start is logged without its arguments or env values" do
+    # Port.open rejects the integer argument.
+    spec = %{command: "python3", args: ["--key=arg-secret", 1], env: [{"TOKEN", "env-secret"}]}
+
+    log =
+      capture_log(fn ->
+        assert {:ok, [], cleanup} = ServerPool.connect_and_resolve([spec], timeout: 2_000)
+        assert :ok = cleanup.()
+      end)
+
+    assert log =~ "port_open_failed"
+    refute log =~ "arg-secret"
+    refute log =~ "env-secret"
+  end
+
   # A stdio MCP server with one tool; writes its OS pid to the file in argv[1].
   @writes_pid """
   import json, os, sys
