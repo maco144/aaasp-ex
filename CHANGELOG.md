@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-27)
 
+- **Changed:** a stdio MCP server starts with only the environment variables its spec lists in `env`. Nothing is inherited from the host process any more, not even `PATH` or `HOME`: list what the server needs, such as `env: [{"PATH", "/usr/bin:/bin"}]`
+- Crash reports of the SSE transport leave out header values and the query string of the URL. `read_url`, `http_request` and `ServerPool` log URLs without query string, fragment and user info
 - Fixed: the MCP servers of a run are stopped when the process of the run exits without calling the cleanup function, for example when it is killed. `AaaspEx.Mcp.Client.start_link/1` takes `:owner`, a pid whose exit stops the client, and `ServerPool.connect_and_resolve/2` takes `:owner` too (default: the caller)
 - Fixed: `JidoReAct` disconnects its MCP servers also when the run raises or exits
 
