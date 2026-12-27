@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the MCP servers of a run are stopped when the process of the run exits without calling the cleanup function, for example when it is killed. `AaaspEx.Mcp.Client.start_link/1` takes `:owner`, a pid whose exit stops the client
+- Fixed: `JidoReAct` disconnects its MCP servers also when the run raises or exits
+
 ## 0.2.6
 
 - Fixed: an MCP server that cannot be reached no longer ends the run. A server that answers with an HTTP error, a command that does not exist, or a server that dies or is too slow while connecting is logged and left out, and the tools of the other servers still work. Before, the process of the run went down with it
