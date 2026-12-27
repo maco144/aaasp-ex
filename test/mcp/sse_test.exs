@@ -61,4 +61,28 @@ defmodule AaaspEx.Mcp.Transport.SseTest do
     refute log =~ "path-secret"
     refute log =~ "url-secret"
   end
+
+  defmodule ErrorPage do
+    @behaviour AaaspEx.Http
+
+    @impl true
+    def request(_request, _opts) do
+      {:ok, %Finch.Response{status: 401, headers: [], body: "denied for page-secret"}}
+    end
+  end
+
+  test "an HTTP error is returned and logged by its status only" do
+    Application.put_env(:aaasp_ex, :http_client, ErrorPage)
+    on_exit(fn -> Application.delete_env(:aaasp_ex, :http_client) end)
+
+    transport = start_supervised!({Sse, url: "http://tools.test/", owner: self()})
+
+    log =
+      capture_log(fn ->
+        assert {:error, {:http_error, 401}} = Sse.send_message(transport, %{"id" => 1})
+      end)
+
+    assert log =~ "HTTP 401"
+    refute log =~ "page-secret"
+  end
 end

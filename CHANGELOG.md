@@ -9,6 +9,7 @@
 - The built-in tools no longer declare a default for `to_tool/1`, which never applied: `to_tool/0` is the one of `Jido.Action`
 - `ServerPool.connect_and_resolve/2` is specced as always returning `{:ok, tools, cleanup}`, as it does
 - **Changed:** when `JidoReAct` reaches `max_iterations` or an LLM call fails, it returns `{:error, reason, usage}` with the token usage of the calls made so far, instead of `{:error, reason}`. `usage` is `nil` when no call returned usage. A caller that matches `{:error, reason}` needs a clause for the three-element tuple too
+- **Changed:** when an MCP server answers a POST with an HTTP error, the SSE transport returns `{:error, {:http_error, status}}`, without the body, and logs only the status. The error page can repeat what was sent, and it was logged by the SSE transport, `ServerPool` and `ToolBridge`
 
 ## 0.3.0 (2026-12-27)
 
