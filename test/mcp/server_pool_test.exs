@@ -1,0 +1,67 @@
+defmodule AaaspEx.Mcp.ServerPoolTest do
+  use ExUnit.Case, async: false
+
+  alias AaaspEx.Mcp.ServerPool
+
+  # Answers 500 on http://down.test/ and acts as a one-tool MCP server elsewhere.
+  defmodule Http do
+    @behaviour AaaspEx.Http
+
+    @impl true
+    def request(%Finch.Request{host: "down.test"}, _opts) do
+      {:ok, %Finch.Response{status: 500, headers: [], body: "internal error"}}
+    end
+
+    def request(%Finch.Request{body: body}, _opts) do
+      case Jason.decode!(body) do
+        %{"id" => id, "method" => "initialize"} ->
+          json(%{jsonrpc: "2.0", id: id, result: %{serverInfo: %{name: "up"}}})
+
+        %{"id" => id, "method" => "tools/list"} ->
+          tool = %{name: "greet", description: "Say hello", inputSchema: %{type: "object"}}
+          json(%{jsonrpc: "2.0", id: id, result: %{tools: [tool]}})
+
+        _notification ->
+          {:ok, %Finch.Response{status: 202, headers: [], body: ""}}
+      end
+    end
+
+    defp json(msg) do
+      {:ok,
+       %Finch.Response{
+         status: 200,
+         headers: [{"content-type", "application/json"}],
+         body: Jason.encode!(msg)
+       }}
+    end
+  end
+
+  setup do
+    Application.put_env(:aaasp_ex, :http_client, Http)
+    on_exit(fn -> Application.delete_env(:aaasp_ex, :http_client) end)
+  end
+
+  @up %{transport: "sse", url: "http://up.test/", prefix: "up_"}
+  @answers_500 %{transport: "sse", url: "http://down.test/"}
+  @missing_command %{command: "aaasp-ex-no-such-command"}
+
+  for {name, spec} <- [
+        {"a server that answers 500", @answers_500},
+        {"a command that does not exist", @missing_command}
+      ] do
+    test "#{name} is left out and the other servers still work" do
+      assert {:ok, tools, cleanup} =
+               ServerPool.connect_and_resolve([unquote(Macro.escape(spec)), @up], timeout: 2_000)
+
+      assert [%ReqLLM.Tool{name: "up_greet"}] = tools
+      assert :ok = cleanup.()
+    end
+
+    test "#{name} alone gives no tools and the caller lives on" do
+      assert {:ok, [], cleanup} =
+               ServerPool.connect_and_resolve([unquote(Macro.escape(spec))], timeout: 2_000)
+
+      assert :ok = cleanup.()
+    end
+  end
+end

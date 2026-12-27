@@ -86,64 +86,45 @@ defmodule AaaspEx.Mcp.Client do
     transport_type = Keyword.get(opts, :transport, :stdio)
     {transport_mod, transport_opts} = build_transport_opts(transport_type, opts)
 
-    {:ok, transport_pid} = transport_mod.start_link([{:owner, self()} | transport_opts])
-
-    state = %__MODULE__{
-      transport_mod: transport_mod,
-      transport_pid: transport_pid,
-      next_id: 1,
-      pending: %{},
-      server_info: nil,
-      initialized: false
-    }
-
-    # Send initialize request
-    {id, state} = next_id(state)
-
-    send_rpc(state, %{
-      jsonrpc: "2.0",
-      id: id,
-      method: "initialize",
-      params: %{
-        protocolVersion: "2024-11-05",
-        capabilities: %{},
-        clientInfo: %{name: "aaasp-ex", version: "0.1.0"}
-      }
-    })
-
-    state = register_pending(state, id, :initialize)
-
-    {:ok, state}
+    with {:ok, transport_pid} <- transport_mod.start_link([{:owner, self()} | transport_opts]),
+         state = %__MODULE__{
+           transport_mod: transport_mod,
+           transport_pid: transport_pid,
+           next_id: 1,
+           pending: %{},
+           server_info: nil,
+           initialized: false
+         },
+         {:ok, state} <-
+           request(
+             state,
+             "initialize",
+             %{
+               protocolVersion: "2024-11-05",
+               capabilities: %{},
+               clientInfo: %{name: "aaasp-ex", version: "0.1.0"}
+             },
+             :initialize
+           ) do
+      {:ok, state}
+    else
+      {:error, reason} -> {:stop, reason}
+    end
   end
 
   @impl true
   def handle_call(:list_tools, from, state) do
-    {id, state} = next_id(state)
-
-    send_rpc(state, %{
-      jsonrpc: "2.0",
-      id: id,
-      method: "tools/list",
-      params: %{}
-    })
-
-    state = register_pending(state, id, {:list_tools, from})
-    {:noreply, state}
+    reply_on_failure(request(state, "tools/list", %{}, {:list_tools, from}))
   end
 
   def handle_call({:call_tool, name, arguments}, from, state) do
-    {id, state} = next_id(state)
-
-    send_rpc(state, %{
-      jsonrpc: "2.0",
-      id: id,
-      method: "tools/call",
-      params: %{name: name, arguments: arguments}
-    })
-
-    state = register_pending(state, id, {:call_tool, from})
-    {:noreply, state}
+    reply_on_failure(
+      request(state, "tools/call", %{name: name, arguments: arguments}, {:call_tool, from})
+    )
   end
+
+  defp reply_on_failure({:ok, state}), do: {:noreply, state}
+  defp reply_on_failure({:error, reason, state}), do: {:reply, {:error, reason}, state}
 
   @impl true
   def handle_info({:mcp_message, msg}, state) do
@@ -263,8 +244,17 @@ defmodule AaaspEx.Mcp.Client do
     {state.next_id, %{state | next_id: state.next_id + 1}}
   end
 
-  defp register_pending(state, id, value) do
-    %{state | pending: Map.put(state.pending, id, value)}
+  # Sends a JSON-RPC request and waits for its answer under `pending`. A request
+  # the transport could not deliver (an HTTP error, a closed port) is not
+  # registered, so its caller gets the error at once instead of a timeout.
+  defp request(state, method, params, pending) do
+    {id, state} = next_id(state)
+
+    case send_rpc(state, %{jsonrpc: "2.0", id: id, method: method, params: params}) do
+      :ok -> {:ok, %{state | pending: Map.put(state.pending, id, pending)}}
+      {:error, reason} when pending == :initialize -> {:error, reason}
+      {:error, reason} -> {:error, reason, state}
+    end
   end
 
   defp send_rpc(state, message) do

@@ -87,7 +87,21 @@ defmodule AaaspEx.Mcp.ServerPool do
     {:ok, all_tools, cleanup}
   end
 
+  # Runs in its own task. The client is linked to that task, so a server that
+  # dies while connecting would take the task, and with it the caller of
+  # `connect_and_resolve/2`, down. Trapping exits and catching a call that
+  # exits turns both into an `{:error, _}` that is logged like any other.
   defp connect_one(spec, timeout) do
+    Process.flag(:trap_exit, true)
+
+    try do
+      do_connect_one(spec, timeout)
+    catch
+      :exit, reason -> {:error, reason}
+    end
+  end
+
+  defp do_connect_one(spec, timeout) do
     transport = Map.get(spec, :transport, Map.get(spec, "transport", "stdio"))
     prefix = Map.get(spec, :prefix, Map.get(spec, "prefix", ""))
 
@@ -100,9 +114,7 @@ defmodule AaaspEx.Mcp.ServerPool do
 
       label = transport_label(transport, spec)
 
-      Logger.info(
-        "[MCP.ServerPool] connected to #{label} — #{length(tools)} tools discovered"
-      )
+      Logger.info("[MCP.ServerPool] connected to #{label} — #{length(tools)} tools discovered")
 
       {:ok, %{pid: pid, tools: tools, label: label}}
     end

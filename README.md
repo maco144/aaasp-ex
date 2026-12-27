@@ -31,7 +31,7 @@ Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/p
 # mix.exs
 def deps do
   [
-    {:aaasp_ex, "~> 0.2.5"}
+    {:aaasp_ex, "~> 0.2.6"}
   ]
 end
 ```
