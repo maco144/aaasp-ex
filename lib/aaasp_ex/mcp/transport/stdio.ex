@@ -1,4 +1,6 @@
 defmodule AaaspEx.Mcp.Transport.Stdio do
+  @grace_ms 500
+
   @moduledoc """
   MCP transport over stdio — spawns a local process and communicates
   via newline-delimited JSON on stdin/stdout.
@@ -8,6 +10,11 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
 
   Incoming messages are forwarded to the `owner` process as
   `{:mcp_message, map()}`.
+
+  Stopping the transport closes the server's stdin, then gives the server
+  #{@grace_ms} ms to exit. Whatever is still running in its process group
+  after that (a server that ignores EOF, or a child of a wrapper such as
+  `npx` or `sh`) gets SIGTERM, then SIGKILL after another #{@grace_ms} ms.
   """
 
   @behaviour AaaspEx.Mcp.Transport
@@ -15,7 +22,7 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
   use GenServer
   require Logger
 
-  defstruct [:port, :owner, :buffer]
+  defstruct [:port, :os_pid, :owner, :buffer]
 
   @impl AaaspEx.Mcp.Transport
   def start_link(opts) do
@@ -58,8 +65,9 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
     ]
 
     port = Port.open({:spawn_executable, executable}, port_opts)
+    {:os_pid, os_pid} = Port.info(port, :os_pid)
 
-    %__MODULE__{port: port, owner: owner, buffer: ""}
+    %__MODULE__{port: port, os_pid: os_pid, owner: owner, buffer: ""}
   end
 
   # Port `:env` only adds to the inherited environment, so every inherited
@@ -111,8 +119,42 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
   end
 
   @impl true
-  def terminate(_reason, %{port: port}) do
+  def terminate(_reason, %{port: port, os_pid: os_pid}) do
     if Port.info(port), do: Port.close(port)
+    stop_process_group(os_pid)
     :ok
+  end
+
+  # The BEAM starts every port program in a session of its own (setsid), so
+  # its OS pid is also the id of a process group holding it and its children.
+  defp stop_process_group(os_pid) do
+    group = "-#{os_pid}"
+
+    with false <- gone_within?(group, @grace_ms),
+         _ <- kill(["-TERM", "--", group]),
+         false <- gone_within?(group, @grace_ms) do
+      kill(["-KILL", "--", group])
+    end
+  end
+
+  defp gone_within?(group, ms) do
+    cond do
+      not alive?(group) ->
+        true
+
+      ms <= 0 ->
+        false
+
+      true ->
+        Process.sleep(50)
+        gone_within?(group, ms - 50)
+    end
+  end
+
+  defp alive?(group), do: kill(["-0", "--", group]) == 0
+
+  defp kill(args) do
+    {_, status} = System.cmd("kill", args, stderr_to_stdout: true)
+    status
   end
 end

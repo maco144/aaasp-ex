@@ -179,6 +179,32 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
            end)
   end
 
+  # Like @writes_pid, but keeps running for a minute after its stdin closes.
+  @ignores_eof @writes_pid <>
+                 """
+                 import time
+                 time.sleep(60)
+                 """
+
+  test "a stdio server that ignores EOF is killed, even behind a wrapper" do
+    pid_file = Path.join(System.tmp_dir!(), "aaasp-ex-pool-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm(pid_file) end)
+
+    # `; true` keeps sh running as the parent rather than exec-ing python.
+    python = System.find_executable("python3")
+    wrapper = ~s("$0" -c "$1" "$2"; true)
+    spec = %{command: "sh", args: ["-c", wrapper, python, @ignores_eof, pid_file]}
+
+    assert {:ok, [%ReqLLM.Tool{name: "noop"}], cleanup} =
+             ServerPool.connect_and_resolve([spec], timeout: 5_000)
+
+    os_pid = File.read!(pid_file)
+    assert os_alive?(os_pid)
+
+    assert :ok = cleanup.()
+    refute os_alive?(os_pid)
+  end
+
   defp os_alive?(os_pid),
     do: match?({_, 0}, System.cmd("kill", ["-0", os_pid], stderr_to_stdout: true))
 
