@@ -74,7 +74,7 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
     end
   end
 
-  test "the MCP servers are disconnected when the loop raises" do
+  test "the MCP servers are disconnected when the loop ends with an exit" do
     put_env(:aaasp_ex, :tools, %{"exits" => Exits})
     put_env(:req_llm, :anthropic, base_url: "http://127.0.0.1:#{serve([message("tool_use", [%{type: "tool_use", id: "call_0", name: "exits", input: %{}}])])}")
 

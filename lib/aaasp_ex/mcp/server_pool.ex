@@ -37,8 +37,13 @@ defmodule AaaspEx.Mcp.ServerPool do
 
   Returns `{:ok, tools, cleanup_fn}` where `cleanup_fn` is a zero-arity
   function that disconnects all servers. The caller is responsible for
-  invoking cleanup when the run completes. Should the calling process exit
-  without doing so, each client stops on its own and its server with it.
+  invoking cleanup when the run completes. Should the owner exit without
+  doing so, each client stops on its own and its server with it.
+
+  ## Options
+
+    * `:timeout` — per server, in milliseconds (default: `60_000`)
+    * `:owner` — the process whose exit stops the clients (default: the caller)
 
   On partial failure, servers that connected successfully are still returned
   and the failed servers are logged.
@@ -47,7 +52,7 @@ defmodule AaaspEx.Mcp.ServerPool do
           {:ok, [ReqLLM.Tool.t()], (-> :ok)} | {:error, term()}
   def connect_and_resolve(server_specs, opts \\ []) when is_list(server_specs) do
     timeout = Keyword.get(opts, :timeout, 60_000)
-    owner = self()
+    owner = Keyword.get(opts, :owner, self())
 
     results =
       server_specs
@@ -95,7 +100,7 @@ defmodule AaaspEx.Mcp.ServerPool do
   # exits turns both into an `{:error, _}` that is logged like any other. A
   # client that started but could not be used is stopped, not left running.
   # The task ends once the tools are listed, so the client also watches
-  # `owner`, the caller, and stops when the caller exits.
+  # `owner` (by default the caller) and stops when it exits.
   defp connect_one(spec, owner, timeout) do
     Process.flag(:trap_exit, true)
     transport = Map.get(spec, :transport, Map.get(spec, "transport", "stdio"))
