@@ -106,7 +106,7 @@ agent_def = %AaaspEx.AgentDef{
   model_config: %{"provider" => "anthropic"},
   tools:        ["search_web"],
   mcp_servers: [
-    %{command: "npx", args: ["-y", "get-physics-done"], prefix: "physics_"},
+    %{command: "npx", args: ["-y", "get-physics-done"], env: [{"PATH", "/usr/local/bin:/usr/bin:/bin"}], prefix: "physics_"},
     %{transport: "sse", url: "https://mcp.example.com/mcp", prefix: "remote_"}
   ]
 }
