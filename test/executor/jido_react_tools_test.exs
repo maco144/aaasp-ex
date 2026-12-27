@@ -22,15 +22,27 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
           "notifications/initialized" -> nil
         end
 
-      body = if answer, do: Jason.encode!(%{jsonrpc: "2.0", id: message["id"], result: answer}), else: ""
-      {:ok, %Finch.Response{status: 200, headers: [{"content-type", "application/json"}], body: body}}
+      body =
+        if answer,
+          do: Jason.encode!(%{jsonrpc: "2.0", id: message["id"], result: answer}),
+          else: ""
+
+      {:ok,
+       %Finch.Response{status: 200, headers: [{"content-type", "application/json"}], body: body}}
     end
 
     def request(_request, _opts), do: {:ok, %Finch.Response{status: 200, body: "a page"}}
 
-    defp schema, do: %{"type" => "object", "properties" => %{"name" => %{"type" => "string"}}, "required" => ["name"]}
+    defp schema,
+      do: %{
+        "type" => "object",
+        "properties" => %{"name" => %{"type" => "string"}},
+        "required" => ["name"]
+      }
 
-    defp greet(%{"name" => "greet", "arguments" => %{"name" => name}}), do: text("Hello, #{name}!")
+    defp greet(%{"name" => "greet", "arguments" => %{"name" => name}}),
+      do: text("Hello, #{name}!")
+
     defp greet(_), do: Map.put(text("name is missing"), "isError", true)
 
     defp text(text), do: %{"content" => [%{"type" => "text", "text" => text}]}
@@ -43,7 +55,9 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
   test "a tool of an MCP server is offered to the model and called" do
     assert {offered, [answer]} = run([{"remote_greet", %{"name" => "Ada"}}])
 
-    assert %{"input_schema" => %{"required" => ["name"]}} = Enum.find(offered, &(&1["name"] == "remote_greet"))
+    assert %{"input_schema" => %{"required" => ["name"]}} =
+             Enum.find(offered, &(&1["name"] == "remote_greet"))
+
     assert answer =~ "Hello, Ada!"
   end
 
@@ -61,7 +75,13 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
 
     assert {offered, [search, page, response]} = run(calls)
 
-    assert Enum.sort(Enum.map(offered, & &1["name"])) == ["http_request", "read_url", "remote_greet", "search_web"]
+    assert Enum.sort(Enum.map(offered, & &1["name"])) == [
+             "http_request",
+             "read_url",
+             "remote_greet",
+             "search_web"
+           ]
+
     assert search =~ "results"
     assert page =~ "a page"
     assert response =~ "a page"
@@ -70,13 +90,22 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
   # A custom tool whose callback exits, which ReqLLM lets end the run.
   defmodule Exits do
     def to_tool(_context) do
-      ReqLLM.Tool.new!(name: "exits", description: "Exits", parameter_schema: %{"type" => "object"}, callback: fn _ -> exit(:boom) end)
+      ReqLLM.Tool.new!(
+        name: "exits",
+        description: "Exits",
+        parameter_schema: %{"type" => "object"},
+        callback: fn _ -> exit(:boom) end
+      )
     end
   end
 
   test "the MCP servers are disconnected when the loop ends with an exit" do
     put_env(:aaasp_ex, :tools, %{"exits" => Exits})
-    put_env(:req_llm, :anthropic, base_url: "http://127.0.0.1:#{serve([message("tool_use", [%{type: "tool_use", id: "call_0", name: "exits", input: %{}}])])}")
+
+    put_env(:req_llm, :anthropic,
+      base_url:
+        "http://127.0.0.1:#{serve([message("tool_use", [%{type: "tool_use", id: "call_0", name: "exits", input: %{}}])])}"
+    )
 
     agent_def = %AgentDef{
       executor: "jido_react",
@@ -87,25 +116,43 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
     ctx = %RunContext{id: "run-1", prompt: "hi", tenant_id: "t-1"}
     before = mcp_clients()
 
-    capture_log(fn -> assert catch_exit(JidoReAct.execute(ctx, agent_def, "sk-test")) == :boom end)
+    capture_log(fn ->
+      assert catch_exit(JidoReAct.execute(ctx, agent_def, "sk-test")) == :boom
+    end)
 
     assert mcp_clients() -- before == []
   end
 
   test "a run that reaches max_iterations returns the usage of its calls" do
-    use_tool = message("tool_use", [%{type: "tool_use", id: "call_0", name: "search_web", input: %{"query" => "elixir"}}])
+    use_tool =
+      message("tool_use", [
+        %{type: "tool_use", id: "call_0", name: "search_web", input: %{"query" => "elixir"}}
+      ])
+
     put_env(:req_llm, :anthropic, base_url: "http://127.0.0.1:#{serve([use_tool, use_tool])}")
 
-    agent_def = %AgentDef{executor: "jido_react", tools: ["search_web"], model_config: %{"max_iterations" => 2}}
+    agent_def = %AgentDef{
+      executor: "jido_react",
+      tools: ["search_web"],
+      model_config: %{"max_iterations" => 2}
+    }
+
     ctx = %RunContext{id: "run-1", prompt: "hi", tenant_id: "t-1"}
 
-    assert {{:error, :max_iterations_exceeded, %{"input_tokens" => 6, "output_tokens" => 4}}, _log} =
+    assert {{:error, :max_iterations_exceeded, %{"input_tokens" => 6, "output_tokens" => 4}},
+            _log} =
              with_log(fn -> JidoReAct.execute(ctx, agent_def, "sk-test") end)
   end
 
   test "a run whose LLM call fails returns the usage of the calls before it" do
-    use_tool = message("tool_use", [%{type: "tool_use", id: "call_0", name: "search_web", input: %{"query" => "elixir"}}])
-    failure = {500, Jason.encode!(%{type: "error", error: %{type: "api_error", message: "overloaded"}})}
+    use_tool =
+      message("tool_use", [
+        %{type: "tool_use", id: "call_0", name: "search_web", input: %{"query" => "elixir"}}
+      ])
+
+    failure =
+      {500, Jason.encode!(%{type: "error", error: %{type: "api_error", message: "overloaded"}})}
+
     put_env(:req_llm, :anthropic, base_url: "http://127.0.0.1:#{serve([use_tool, failure])}")
 
     agent_def = %AgentDef{executor: "jido_react", tools: ["search_web"]}
@@ -124,10 +171,13 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
 
   # The model makes `calls`, then says "done". Returns the tools it was offered and the answers it got.
   defp run(calls) do
-    uses = for {{name, input}, i} <- Enum.with_index(calls), do: %{type: "tool_use", id: "call_#{i}", name: name, input: input}
+    uses =
+      for {{name, input}, i} <- Enum.with_index(calls),
+          do: %{type: "tool_use", id: "call_#{i}", name: name, input: input}
 
     put_env(:req_llm, :anthropic,
-      base_url: "http://127.0.0.1:#{serve([message("tool_use", uses), message("end_turn", [%{type: "text", text: "done"}])])}"
+      base_url:
+        "http://127.0.0.1:#{serve([message("tool_use", uses), message("end_turn", [%{type: "text", text: "done"}])])}"
     )
 
     agent_def = %AgentDef{
@@ -138,12 +188,17 @@ defmodule AaaspEx.Executor.JidoReActToolsTest do
 
     ctx = %RunContext{id: "run-1", prompt: "hi", tenant_id: "t-1"}
 
-    assert {{:ok, "done", %{"input_tokens" => 6}}, _log} = with_log(fn -> JidoReAct.execute(ctx, agent_def, "sk-test") end)
+    assert {{:ok, "done", %{"input_tokens" => 6}}, _log} =
+             with_log(fn -> JidoReAct.execute(ctx, agent_def, "sk-test") end)
 
     assert_received {:asked, %{"tools" => offered}}
     assert_received {:asked, %{"messages" => messages}}
 
-    answers = for %{"content" => parts} when is_list(parts) <- messages, %{"type" => "tool_result"} = part <- parts, do: inspect(part["content"])
+    answers =
+      for %{"content" => parts} when is_list(parts) <- messages,
+          %{"type" => "tool_result"} = part <- parts,
+          do: inspect(part["content"])
+
     {offered, answers}
   end
 
