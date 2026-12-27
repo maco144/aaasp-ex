@@ -140,7 +140,8 @@ config :aaasp_ex, :executors, %{
 ```
 
 Your module receives `(ctx, agent_def, api_key, opts)` and returns
-`{:ok, result, usage} | {:error, reason}`.
+`{:ok, result, usage} | {:error, reason}`, or `{:error, reason, usage}` when
+the run fails after it used tokens.
 
 ---
 

@@ -123,7 +123,7 @@ defmodule AaaspEx.ExecutorTest do
         model_config: %{"max_iterations" => 2}
       }
 
-      assert {{:error, :max_iterations_exceeded}, _log} =
+      assert {{:error, :max_iterations_exceeded, %{"input_tokens" => 6, "output_tokens" => 4}}, _log} =
                with_log(fn -> JidoReAct.execute(@ctx, agent_def, "sk-test") end)
 
       assert_received {:asked, %{"model" => "claude-haiku-4-5-20251001"}}

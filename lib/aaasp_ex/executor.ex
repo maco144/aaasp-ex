@@ -3,7 +3,9 @@ defmodule AaaspEx.Executor do
   Behaviour and dispatcher for agent execution backends.
 
   Each backend implements `execute/4` and returns
-  `{:ok, result, usage} | {:error, reason}`.
+  `{:ok, result, usage} | {:error, reason} | {:error, reason, usage}`.
+  A backend returns `{:error, reason, usage}` when the run fails after it
+  used tokens, so they can still be counted.
 
   The backend is selected from `agent_def.executor`. Defaults to `jido_direct`.
 
@@ -25,7 +27,10 @@ defmodule AaaspEx.Executor do
 
   alias AaaspEx.{RunContext, AgentDef}
 
-  @type result :: {:ok, String.t(), map() | nil} | {:error, term()}
+  @type result ::
+          {:ok, String.t(), map() | nil}
+          | {:error, term()}
+          | {:error, term(), map() | nil}
 
   @callback execute(
               ctx       :: RunContext.t(),
@@ -36,8 +41,7 @@ defmodule AaaspEx.Executor do
 
   @doc """
   Streaming variant. Calls `publish_fn.(chunk_text)` for each token as it
-  arrives, then returns the same `{:ok, full_result, usage} | {:error, reason}`
-  as `execute/4`.
+  arrives, then returns the same result as `execute/4`.
 
   Backends that don't implement this callback fall back to a single publish
   of the full result after completion.
