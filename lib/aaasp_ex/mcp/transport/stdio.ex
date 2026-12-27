@@ -38,12 +38,13 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
     env = Keyword.get(opts, :env, [])
     owner = Keyword.fetch!(opts, :owner)
 
-    executable =
-      case System.find_executable(command) do
-        nil -> raise "MCP: executable not found: #{command}"
-        path -> to_charlist(path)
-      end
+    case System.find_executable(command) do
+      nil -> {:stop, {:executable_not_found, command}}
+      path -> {:ok, open_port(to_charlist(path), args, env, owner)}
+    end
+  end
 
+  defp open_port(executable, args, env, owner) do
     port_opts = [
       :binary,
       :exit_status,
@@ -55,7 +56,7 @@ defmodule AaaspEx.Mcp.Transport.Stdio do
 
     port = Port.open({:spawn_executable, executable}, port_opts)
 
-    {:ok, %__MODULE__{port: port, owner: owner, buffer: ""}}
+    %__MODULE__{port: port, owner: owner, buffer: ""}
   end
 
   @impl true

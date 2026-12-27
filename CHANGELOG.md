@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6
+
+- Fixed: an MCP server that cannot be reached no longer ends the run. A server that answers with an HTTP error, a command that does not exist, or a server that dies or is too slow while connecting is logged and left out, and the tools of the other servers still work. Before, the process of the run went down with it
+- `AaaspEx.Mcp.Client` stops with the reason when its transport cannot start or `initialize` cannot be sent, and a request the transport cannot deliver returns `{:error, reason}` at once instead of waiting for the timeout. A server that is left out is stopped, not left running
+
 ## 0.2.5
 
 - Fixed: a `JidoReAct` agent with `search_web`, `read_url`, `http_request` or a tool of an MCP server failed before the first model call, because the tools were not built the way `req_llm` takes them. `AaaspEx.Mcp.ToolBridge.to_tools/3` now returns `ReqLLM.Tool` structs, no longer maps with `:parameters_schema` and `:function`
