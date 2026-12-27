@@ -36,15 +36,24 @@ defmodule AaaspEx.Mcp.ClientTest do
           }})
   """
 
+  @refuses_init """
+  import sys, json
+
+  for line in sys.stdin:
+      msg = json.loads(line.strip())
+      if "id" in msg:
+          sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"],
+              "error": {"code": -32602, "message": "unsupported protocol version"}}) + "\\n")
+          sys.stdout.flush()
+  """
+
   describe "start_link/1" do
     test "connects to a stdio MCP server and can list/call tools" do
-      {:ok, client} = Client.start_link(
-        command: "python3",
-        args: ["-c", @fake_server]
-      )
-
-      # Wait for the init handshake
-      Process.sleep(500)
+      {:ok, client} =
+        Client.start_link(
+          command: "python3",
+          args: ["-c", @fake_server]
+        )
 
       # List tools
       assert {:ok, tools} = Client.list_tools(client)
@@ -58,15 +67,35 @@ defmodule AaaspEx.Mcp.ClientTest do
     end
 
     test "handles multiple sequential tool calls" do
-      {:ok, client} = Client.start_link(
-        command: "python3",
-        args: ["-c", @fake_server]
-      )
-
-      Process.sleep(500)
+      {:ok, client} =
+        Client.start_link(
+          command: "python3",
+          args: ["-c", @fake_server]
+        )
 
       assert {:ok, "Hello, Alice!"} = Client.call_tool(client, "greet", %{"name" => "Alice"})
       assert {:ok, "Hello, Bob!"} = Client.call_tool(client, "greet", %{"name" => "Bob"})
+
+      Client.disconnect(client)
+    end
+  end
+
+  describe "initialize" do
+    test "a call made before the server answers initialize waits for it" do
+      {:ok, client} = Client.start_link(command: "python3", args: ["-c", @fake_server])
+
+      assert {:ok, [%{"name" => "greet"}]} = Client.list_tools(client)
+
+      Client.disconnect(client)
+    end
+
+    test "calls fail with the error when the server refuses initialize" do
+      {:ok, client} = Client.start_link(command: "python3", args: ["-c", @refuses_init])
+
+      assert {:error, {:initialize_failed, %{"code" => -32602}}} = Client.list_tools(client)
+
+      assert {:error, {:initialize_failed, %{"code" => -32602}}} =
+               Client.call_tool(client, "greet", %{"name" => "Claude"})
 
       Client.disconnect(client)
     end

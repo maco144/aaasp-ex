@@ -39,7 +39,10 @@ defmodule AaaspEx.Mcp.Client do
     :next_id,
     :pending,
     :server_info,
-    :initialized
+    # :pending until the server answers `initialize`, then :ok or {:error, error}
+    :init,
+    # calls that arrived before that answer, newest first, as {kind, method, params, from}
+    :waiting
   ]
 
   # -- Public API --
@@ -93,7 +96,8 @@ defmodule AaaspEx.Mcp.Client do
            next_id: 1,
            pending: %{},
            server_info: nil,
-           initialized: false
+           init: :pending,
+           waiting: []
          },
          {:ok, state} <-
            request(
@@ -115,17 +119,45 @@ defmodule AaaspEx.Mcp.Client do
 
   @impl true
   def handle_call(:list_tools, from, state) do
-    reply_on_failure(request(state, "tools/list", %{}, {:list_tools, from}))
+    call_server(state, :list_tools, "tools/list", %{}, from)
   end
 
   def handle_call({:call_tool, name, arguments}, from, state) do
-    reply_on_failure(
-      request(state, "tools/call", %{name: name, arguments: arguments}, {:call_tool, from})
-    )
+    call_server(state, :call_tool, "tools/call", %{name: name, arguments: arguments}, from)
   end
 
-  defp reply_on_failure({:ok, state}), do: {:noreply, state}
-  defp reply_on_failure({:error, reason, state}), do: {:reply, {:error, reason}, state}
+  # A call made before the server has answered `initialize` waits for that
+  # answer; once `initialize` has failed, every call fails with that error.
+  defp call_server(%{init: :pending} = state, kind, method, params, from) do
+    {:noreply, %{state | waiting: [{kind, method, params, from} | state.waiting]}}
+  end
+
+  defp call_server(%{init: :ok} = state, kind, method, params, from) do
+    case request(state, method, params, {kind, from}) do
+      {:ok, state} -> {:noreply, state}
+      {:error, reason, state} -> {:reply, {:error, reason}, state}
+    end
+  end
+
+  defp call_server(%{init: {:error, error}} = state, _kind, _method, _params, _from) do
+    {:reply, {:error, {:initialize_failed, error}}, state}
+  end
+
+  # Settles the calls that were waiting for `initialize`, oldest first.
+  defp release_waiting(state) do
+    state.waiting
+    |> Enum.reverse()
+    |> Enum.reduce(%{state | waiting: []}, fn {kind, method, params, from}, state ->
+      case call_server(state, kind, method, params, from) do
+        {:noreply, state} ->
+          state
+
+        {:reply, reply, state} ->
+          GenServer.reply(from, reply)
+          state
+      end
+    end)
+  end
 
   @impl true
   def handle_info({:mcp_message, msg}, state) do
@@ -143,7 +175,11 @@ defmodule AaaspEx.Mcp.Client do
       end
     end
 
-    {:stop, {:transport_closed, status}, %{state | pending: %{}}}
+    for {_kind, _method, _params, from} <- state.waiting do
+      GenServer.reply(from, {:error, :transport_closed})
+    end
+
+    {:stop, {:transport_closed, status}, %{state | pending: %{}, waiting: []}}
   end
 
   def handle_info(msg, state) do
@@ -179,7 +215,7 @@ defmodule AaaspEx.Mcp.Client do
           method: "notifications/initialized"
         })
 
-        %{state | server_info: result, initialized: true}
+        release_waiting(%{state | server_info: result, init: :ok})
 
       {:list_tools, from} ->
         tools = Map.get(result, "tools", [])
@@ -221,7 +257,7 @@ defmodule AaaspEx.Mcp.Client do
 
       :initialize ->
         Logger.error("[MCP] initialization failed: #{inspect(error)}")
-        state
+        release_waiting(%{state | init: {:error, error}})
 
       {_, from} ->
         GenServer.reply(from, {:error, error})

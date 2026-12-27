@@ -4,6 +4,7 @@
 
 - Fixed: an MCP server that cannot be reached no longer ends the run. A server that answers with an HTTP error, a command that does not exist, or a server that dies or is too slow while connecting is logged and left out, and the tools of the other servers still work. Before, the process of the run went down with it
 - `AaaspEx.Mcp.Client` stops with the reason when its transport cannot start or `initialize` cannot be sent, and a request the transport cannot deliver returns `{:error, reason}` at once instead of waiting for the timeout. A server that is left out is stopped, not left running
+- `AaaspEx.Mcp.Client.list_tools/2` and `call_tool/4` wait for the server's answer to `initialize`. When the server refuses `initialize`, they return `{:error, {:initialize_failed, error}}`; before, that was only logged and the calls went out anyway. `ServerPool` no longer sleeps 100 ms per server before listing its tools
 
 ## 0.2.5
 

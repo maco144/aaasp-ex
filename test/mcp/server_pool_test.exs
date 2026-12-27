@@ -3,13 +3,24 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
 
   alias AaaspEx.Mcp.ServerPool
 
-  # Answers 500 on http://down.test/ and acts as a one-tool MCP server elsewhere.
+  # Answers 500 on http://down.test/, refuses initialize on http://refuses.test/
+  # and acts as a one-tool MCP server elsewhere.
   defmodule Http do
     @behaviour AaaspEx.Http
 
     @impl true
     def request(%Finch.Request{host: "down.test"}, _opts) do
       {:ok, %Finch.Response{status: 500, headers: [], body: "internal error"}}
+    end
+
+    def request(%Finch.Request{host: "refuses.test", body: body}, _opts) do
+      case Jason.decode!(body) do
+        %{"id" => id} ->
+          json(%{jsonrpc: "2.0", id: id, error: %{code: -32602, message: "unsupported"}})
+
+        _notification ->
+          {:ok, %Finch.Response{status: 202, headers: [], body: ""}}
+      end
     end
 
     def request(%Finch.Request{body: body}, _opts) do
@@ -43,12 +54,14 @@ defmodule AaaspEx.Mcp.ServerPoolTest do
 
   @up %{transport: "sse", url: "http://up.test/", prefix: "up_"}
   @answers_500 %{transport: "sse", url: "http://down.test/"}
+  @refuses_init %{transport: "sse", url: "http://refuses.test/"}
   @missing_command %{command: "aaasp-ex-no-such-command"}
   @exits_at_once %{command: "true"}
   @stalls %{command: "sleep", args: ["5"]}
 
   for {name, spec} <- [
         {"a server that answers 500", @answers_500},
+        {"a server that refuses initialize", @refuses_init},
         {"a command that does not exist", @missing_command},
         {"a server that exits at once", @exits_at_once},
         {"a server that never answers", @stalls}
