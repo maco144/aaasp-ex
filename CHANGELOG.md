@@ -5,6 +5,7 @@
 - **Changed:** needs Elixir 1.17 or later, as `format_status/1` does
 - `read_url`, `http_request`, `ServerPool` and crash reports of the SSE transport log a URL as scheme, host and port only. The path is left out too, as some APIs put keys in it
 - `ServerPool` logs a stdio MCP server by its command, without its arguments
+- Fixed: `ServerPool` leaves out a spec without its command or URL and logs only the missing key (`{:missing_key, :command}` or `{:missing_key, :url}`). Before, a `KeyError` put the whole spec, headers, env and arguments included, into the log and the crash report
 - Fixed: with `JidoReAct`, the `deepseek` and `together` providers without a `model` use the default model of the README (`deepseek-chat`, `meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo`), as `JidoDirect` does. Before, they asked for `gpt-4o-mini`. Both executors build the model through `AaaspEx.Executor.model_spec/1` and `default_model/1`
 - The built-in tools no longer declare a default for `to_tool/1`, which never applied: `to_tool/0` is the one of `Jido.Action`
 - `ServerPool.connect_and_resolve/2` is specced as always returning `{:ok, tools, cleanup}`, as it does

@@ -105,7 +105,8 @@ defmodule AaaspEx.Mcp.ServerPool do
     Process.flag(:trap_exit, true)
     transport = Map.get(spec, :transport, Map.get(spec, "transport", "stdio"))
 
-    with {:ok, pid} <- Client.start_link([{:owner, owner} | build_client_opts(transport, spec)]) do
+    with {:ok, client_opts} <- build_client_opts(transport, spec),
+         {:ok, pid} <- Client.start_link([{:owner, owner} | client_opts]) do
       case resolve_tools(pid, spec, transport, timeout) do
         {:ok, _} = ok ->
           ok
@@ -132,19 +133,29 @@ defmodule AaaspEx.Mcp.ServerPool do
     :exit, reason -> {:error, reason}
   end
 
+  # A spec without its command or URL gives an error that names only the
+  # missing key. `Map.fetch!/2` would raise a `KeyError` that carries the whole
+  # spec, headers and env included, into the log.
   defp build_client_opts("sse", spec) do
-    url = Map.get(spec, :url) || Map.fetch!(spec, "url")
-    headers = Map.get(spec, :headers, Map.get(spec, "headers", []))
-
-    [transport: :sse, url: url, headers: headers]
+    with {:ok, url} <- fetch_required(spec, :url) do
+      headers = Map.get(spec, :headers, Map.get(spec, "headers", []))
+      {:ok, [transport: :sse, url: url, headers: headers]}
+    end
   end
 
   defp build_client_opts(_stdio, spec) do
-    command = Map.get(spec, :command) || Map.fetch!(spec, "command")
-    args = Map.get(spec, :args, Map.get(spec, "args", []))
-    env = Map.get(spec, :env, Map.get(spec, "env", []))
+    with {:ok, command} <- fetch_required(spec, :command) do
+      args = Map.get(spec, :args, Map.get(spec, "args", []))
+      env = Map.get(spec, :env, Map.get(spec, "env", []))
+      {:ok, [transport: :stdio, command: command, args: args, env: env]}
+    end
+  end
 
-    [transport: :stdio, command: command, args: args, env: env]
+  defp fetch_required(spec, key) do
+    case Map.get(spec, key) || Map.get(spec, Atom.to_string(key)) do
+      nil -> {:error, {:missing_key, key}}
+      value -> {:ok, value}
+    end
   end
 
   defp transport_label("sse", spec),
