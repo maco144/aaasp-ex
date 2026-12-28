@@ -2,7 +2,7 @@
 
 Open-source Elixir agent execution engine. Provides the executor and tool-calling layer that powers [AAASP](https://aaasp.ai) — a multi-tenant Agent-as-a-Service platform.
 
-Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/packages/req_llm). Licensed under the [Rising Sun License v1.0](./LICENSE).
+Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/packages/req_llm). Licensed under the [Apache License 2.0](./LICENSE).
 
 ---
 
@@ -182,6 +182,4 @@ ReqLLM supports multiple providers out of the box. Set `provider` in `model_conf
 
 ## License
 
-[Rising Sun License v1.0](./LICENSE)
-
-Free for personal use. Commercial deployments must integrate with the Nous network. Enterprise licenses available at [aaasp.ai](https://aaasp.ai).
+[Apache License 2.0](./LICENSE)

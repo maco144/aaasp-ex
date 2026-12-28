@@ -39,7 +39,7 @@ defmodule AaaspEx.MixProject do
 
   defp package do
     [
-      licenses: ["LicenseRef-Rising-Sun-1.0"],
+      licenses: ["Apache-2.0"],
       links: %{"GitHub" => @source_url},
       files: ~w(lib mix.exs README.md LICENSE CHANGELOG.md)
     ]
