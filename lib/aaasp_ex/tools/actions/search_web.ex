@@ -24,16 +24,19 @@ defmodule AaaspEx.Tools.Actions.SearchWeb do
   def run(%{query: query}, context) do
     Logger.info("[AaaspEx.SearchWeb] query=#{inspect(query)}")
 
-    provider = Map.get(context, :search_provider) ||
-               Application.get_env(:aaasp_ex, :search_provider)
+    provider =
+      Map.get(context, :search_provider) ||
+        Application.get_env(:aaasp_ex, :search_provider)
 
     if provider do
       provider.search(query)
     else
-      {:ok, %{
-        results: [],
-        message: "Search not configured. Set config :aaasp_ex, :search_provider or pass :search_provider in tool context."
-      }}
+      {:ok,
+       %{
+         results: [],
+         message:
+           "Search not configured. Set config :aaasp_ex, :search_provider or pass :search_provider in tool context."
+       }}
     end
   end
 

@@ -55,7 +55,8 @@ defmodule AaaspEx.Mcp.ToolBridge do
   defp call(client_pid, name, arguments, timeout) do
     Logger.debug("[MCP.ToolBridge] calling #{name} with #{inspect(arguments)}")
 
-    with {:error, reason} <- Callback.safely(fn -> Client.call_tool(client_pid, name, arguments, timeout) end) do
+    with {:error, reason} <-
+           Callback.safely(fn -> Client.call_tool(client_pid, name, arguments, timeout) end) do
       Logger.warning("[MCP.ToolBridge] #{name} failed: #{reason}")
       {:error, reason}
     end

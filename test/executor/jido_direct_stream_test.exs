@@ -20,7 +20,8 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
   end
 
   test "a 401 is an error" do
-    body = ~s({"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}})
+    body =
+      ~s({"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}})
 
     assert {:error, %{status: 401, reason: "invalid x-api-key"}} = stream([refusal(body)])
     assert published() == []
@@ -37,9 +38,11 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
   end
 
   test "an error inside a stream is an error" do
-    error = ~s(data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\n\n)
+    error =
+      ~s(data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\n\n)
 
-    assert {:error, %{reason: "Overloaded"}} = stream([ok_headers(), chunk(@hello), chunk(error), "0\r\n\r\n"])
+    assert {:error, %{reason: "Overloaded"}} =
+             stream([ok_headers(), chunk(@hello), chunk(error), "0\r\n\r\n"])
   end
 
   # The provider says to wait an hour. The run must not.
@@ -49,7 +52,9 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
 
     assert {:error, %{status: 429}} = stream([refusal])
     assert {:error, %{status: 429}} = run(JidoDirect, :execute, [refusal], [])
-    assert {:error, %{status: 429}, nil} = run(AaaspEx.Executor.JidoReAct, :execute, [refusal], [])
+
+    assert {:error, %{status: 429}, nil} =
+             run(AaaspEx.Executor.JidoReAct, :execute, [refusal], [])
   end
 
   defp stream(parts) do
@@ -70,7 +75,8 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
     ctx = %RunContext{id: "run-1", prompt: "hi", tenant_id: "t-1"}
     agent_def = %AgentDef{executor: "jido_direct"}
 
-    {result, _log} = with_log(fn -> apply(executor, function, [ctx, agent_def, "sk-test" | args]) end)
+    {result, _log} =
+      with_log(fn -> apply(executor, function, [ctx, agent_def, "sk-test" | args]) end)
 
     result
   end
@@ -98,7 +104,8 @@ defmodule AaaspEx.Executor.JidoDirectStreamTest do
     do: "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\n\r\n"
 
   defp refusal(body),
-    do: "HTTP/1.1 401 Unauthorized\r\ncontent-type: application/json\r\ncontent-length: #{byte_size(body)}\r\n\r\n#{body}"
+    do:
+      "HTTP/1.1 401 Unauthorized\r\ncontent-type: application/json\r\ncontent-length: #{byte_size(body)}\r\n\r\n#{body}"
 
   defp chunk(data), do: "#{Integer.to_string(byte_size(data), 16)}\r\n#{data}\r\n"
 

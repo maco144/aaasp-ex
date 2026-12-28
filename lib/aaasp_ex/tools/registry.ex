@@ -12,8 +12,8 @@ defmodule AaaspEx.Tools.Registry do
   """
 
   @builtins %{
-    "search_web"   => AaaspEx.Tools.Actions.SearchWeb,
-    "read_url"     => AaaspEx.Tools.Actions.ReadUrl,
+    "search_web" => AaaspEx.Tools.Actions.SearchWeb,
+    "read_url" => AaaspEx.Tools.Actions.ReadUrl,
     "http_request" => AaaspEx.Tools.Actions.HttpRequest
   }
 
@@ -27,7 +27,7 @@ defmodule AaaspEx.Tools.Registry do
 
     Enum.flat_map(names, fn name ->
       case Map.get(registry, name) do
-        nil    -> []
+        nil -> []
         module -> [module]
       end
     end)

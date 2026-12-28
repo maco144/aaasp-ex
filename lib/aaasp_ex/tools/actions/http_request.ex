@@ -9,9 +9,9 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
     name: "http_request",
     description: "Make an HTTP GET or POST request to an external API",
     schema: [
-      url:     [type: :string, required: true,  doc: "The URL to request"],
-      method:  [type: :string, required: false, doc: "HTTP method: GET or POST (default GET)"],
-      body:    [type: {:map, :any, :any}, required: false, doc: "JSON body for POST requests"],
+      url: [type: :string, required: true, doc: "The URL to request"],
+      method: [type: :string, required: false, doc: "HTTP method: GET or POST (default GET)"],
+      body: [type: {:map, :any, :any}, required: false, doc: "JSON body for POST requests"],
       headers: [type: {:map, :any, :any}, required: false, doc: "Additional request headers"]
     ]
 
@@ -21,19 +21,23 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
 
   @impl true
   def run(%{url: url} = params, _context) do
-    method  = params |> Map.get(:method, "GET") |> String.upcase() |> parse_method()
-    body    = Map.get(params, :body)
+    method = params |> Map.get(:method, "GET") |> String.upcase() |> parse_method()
+    body = Map.get(params, :body)
     headers = build_headers(Map.get(params, :headers, %{}), body)
     encoded = if body, do: Jason.encode!(body), else: nil
 
     Logger.info("[AaaspEx.HttpRequest] #{method} #{AaaspEx.Http.loggable_url(url)}")
 
-    case AaaspEx.Http.request(Finch.build(method, url, headers, encoded), receive_timeout: @timeout_ms) do
+    case AaaspEx.Http.request(Finch.build(method, url, headers, encoded),
+           receive_timeout: @timeout_ms
+         ) do
       {:ok, %Finch.Response{status: status, body: resp_body}} when status in 200..299 ->
-        parsed = case Jason.decode(resp_body) do
-          {:ok, json} -> json
-          _           -> resp_body
-        end
+        parsed =
+          case Jason.decode(resp_body) do
+            {:ok, json} -> json
+            _ -> resp_body
+          end
+
         {:ok, %{status: status, body: parsed}}
 
       {:ok, %Finch.Response{status: status, body: resp_body}} ->
@@ -52,10 +56,16 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
       parameter_schema: %{
         "type" => "object",
         "properties" => %{
-          "url"     => %{"type" => "string", "description" => "The URL to request"},
-          "method"  => %{"type" => "string", "description" => "HTTP method: GET or POST (default GET)"},
-          "body"    => %{"type" => "object", "description" => "JSON body for POST requests"},
-          "headers" => %{"type" => "object", "description" => "Additional request headers as key-value pairs"}
+          "url" => %{"type" => "string", "description" => "The URL to request"},
+          "method" => %{
+            "type" => "string",
+            "description" => "HTTP method: GET or POST (default GET)"
+          },
+          "body" => %{"type" => "object", "description" => "JSON body for POST requests"},
+          "headers" => %{
+            "type" => "object",
+            "description" => "Additional request headers as key-value pairs"
+          }
         },
         "required" => ["url"]
       },
@@ -64,11 +74,11 @@ defmodule AaaspEx.Tools.Actions.HttpRequest do
   end
 
   defp parse_method("POST"), do: :post
-  defp parse_method(_),      do: :get
+  defp parse_method(_), do: :get
 
   defp build_headers(extra, body) do
-    base  = [{"user-agent", "AaaspEx/1.0"}]
-    ct    = if body, do: [{"content-type", "application/json"}], else: []
+    base = [{"user-agent", "AaaspEx/1.0"}]
+    ct = if body, do: [{"content-type", "application/json"}], else: []
     extra = Enum.map(extra, fn {k, v} -> {to_string(k), to_string(v)} end)
     base ++ ct ++ extra
   end

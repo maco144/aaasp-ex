@@ -8,10 +8,10 @@ defmodule AaaspEx.RunContext do
   """
 
   @type t :: %__MODULE__{
-          id:        String.t(),
-          prompt:    String.t(),
+          id: String.t(),
+          prompt: String.t(),
           tenant_id: String.t() | nil,
-          metadata:  map()
+          metadata: map()
         }
 
   defstruct id: nil,
@@ -25,10 +25,10 @@ defmodule AaaspEx.RunContext do
   @spec from_map(map()) :: t()
   def from_map(attrs) when is_map(attrs) do
     %__MODULE__{
-      id:        Map.get(attrs, :id)        || Map.get(attrs, "id"),
-      prompt:    Map.get(attrs, :prompt)    || Map.get(attrs, "prompt", ""),
+      id: Map.get(attrs, :id) || Map.get(attrs, "id"),
+      prompt: Map.get(attrs, :prompt) || Map.get(attrs, "prompt", ""),
       tenant_id: Map.get(attrs, :tenant_id) || Map.get(attrs, "tenant_id"),
-      metadata:  Map.get(attrs, :metadata)  || Map.get(attrs, "metadata", %{})
+      metadata: Map.get(attrs, :metadata) || Map.get(attrs, "metadata", %{})
     }
   end
 end

@@ -24,14 +24,14 @@ defmodule AaaspEx.Executor.JidoDirect do
 
   @impl AaaspEx.Executor
   def execute(ctx, agent_def, api_key, opts \\ []) do
-    model_cfg  = agent_def.model_config || %{}
+    model_cfg = agent_def.model_config || %{}
     model_spec = AaaspEx.Executor.model_spec(model_cfg)
-    messages   = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
+    messages = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
     req_opts = [
-      api_key:     api_key,
+      api_key: api_key,
       temperature: Map.get(model_cfg, "temperature", 0.7),
-      max_tokens:  Map.get(model_cfg, "max_tokens", 4096)
+      max_tokens: Map.get(model_cfg, "max_tokens", 4096)
     ]
 
     Logger.info("[AaaspEx.JidoDirect] #{model_spec} run=#{ctx.id}")
@@ -49,20 +49,21 @@ defmodule AaaspEx.Executor.JidoDirect do
 
   @impl AaaspEx.Executor
   def stream_execute(ctx, agent_def, api_key, publish_fn, opts \\ []) do
-    model_cfg  = agent_def.model_config || %{}
+    model_cfg = agent_def.model_config || %{}
     model_spec = AaaspEx.Executor.model_spec(model_cfg)
-    messages   = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
+    messages = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
     req_opts = [
-      api_key:     api_key,
+      api_key: api_key,
       temperature: Map.get(model_cfg, "temperature", 0.7),
-      max_tokens:  Map.get(model_cfg, "max_tokens", 4096)
+      max_tokens: Map.get(model_cfg, "max_tokens", 4096)
     ]
 
     Logger.info("[AaaspEx.JidoDirect] stream #{model_spec} run=#{ctx.id}")
 
     # A stream has no `retry_statuses`: only without retries does a 429 come back at once.
-    with {:ok, stream_response} <- ReqLLM.stream_text(model_spec, messages, [max_retries: 0] ++ req_opts),
+    with {:ok, stream_response} <-
+           ReqLLM.stream_text(model_spec, messages, [max_retries: 0] ++ req_opts),
          {:ok, full_text} <- publish_tokens(stream_response, publish_fn),
          :ok <- check_stream(stream_response) do
       usage = ReqLLM.StreamResponse.usage(stream_response)
@@ -114,7 +115,7 @@ defmodule AaaspEx.Executor.JidoDirect do
 
   defp normalize_usage(usage) do
     %{
-      "input_tokens"  => Map.get(usage, :input_tokens, 0),
+      "input_tokens" => Map.get(usage, :input_tokens, 0),
       "output_tokens" => Map.get(usage, :output_tokens, 0)
     }
   end

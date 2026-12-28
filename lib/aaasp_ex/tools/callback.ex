@@ -40,7 +40,10 @@ defmodule AaaspEx.Tools.Callback do
 
   # A null counts as left out.
   defp known(arguments, schema) do
-    for {key, _} <- schema, {:ok, value} when value != nil <- [Map.fetch(arguments, Atom.to_string(key))], into: %{}, do: {key, value}
+    for {key, _} <- schema,
+        {:ok, value} when value != nil <- [Map.fetch(arguments, Atom.to_string(key))],
+        into: %{},
+        do: {key, value}
   end
 
   # An error can quote a page that is not UTF-8.
