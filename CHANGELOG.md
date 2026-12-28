@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Changed:** licensed under the Apache License 2.0 (see `LICENSE`). The package `licenses:` in `mix.exs` is `Apache-2.0`
 - **Changed:** `JidoDirect` and `JidoReAct` no longer send a model call again after it timed out, as the provider may still work on the first call and charge for it. The run returns the timeout as its error. A call whose connection closed or was refused is still sent again, up to 3 times. A stream is not sent again after any error, as before
 
 ## 0.4.0 (2026-12-27)
