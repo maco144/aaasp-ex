@@ -38,7 +38,10 @@ defmodule AaaspEx.Mcp.ToolBridgeTest do
       assert [%ReqLLM.Tool{} = tool1, %ReqLLM.Tool{} = tool2] = tools
       assert tool1.name == "dimensional_analysis"
       assert tool1.description == "Check dimensional consistency of an equation"
-      assert %{"input_schema" => %{"required" => ["equation"]}} = ReqLLM.Tool.to_schema(tool1, :anthropic)
+
+      assert %{"input_schema" => %{"required" => ["equation"]}} =
+               ReqLLM.Tool.to_schema(tool1, :anthropic)
+
       assert tool2.name == "verify_limits"
     end
 
@@ -84,7 +87,10 @@ defmodule AaaspEx.Mcp.ToolBridgeTest do
     end
 
     test "leaves out a tool that ReqLLM refuses and keeps the others" do
-      {tools, log} = with_log(fn -> ToolBridge.to_tools([%{"name" => "admin.list"}, %{"name" => "search"}], self()) end)
+      {tools, log} =
+        with_log(fn ->
+          ToolBridge.to_tools([%{"name" => "admin.list"}, %{"name" => "search"}], self())
+        end)
 
       assert [%{name: "search"}] = tools
       assert log =~ "left out admin.list"

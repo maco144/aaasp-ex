@@ -8,10 +8,16 @@ defmodule AaaspEx.Tools.ActionsTest do
 
     # Quotes the request, so the test sees what the tool sent.
     @impl true
-    def request(%{path: "/latin-1"}, _opts), do: {:ok, %Finch.Response{status: 404, body: <<"caf", 0xE9>>}}
+    def request(%{path: "/latin-1"}, _opts),
+      do: {:ok, %Finch.Response{status: 404, body: <<"caf", 0xE9>>}}
 
     def request(request, _opts) do
-      sent = %{method: request.method, host: request.host, body: request.body && Jason.decode!(request.body)}
+      sent = %{
+        method: request.method,
+        host: request.host,
+        body: request.body && Jason.decode!(request.body)
+      }
+
       {:ok, %Finch.Response{status: 200, body: Jason.encode!(sent)}}
     end
   end
@@ -42,7 +48,10 @@ defmodule AaaspEx.Tools.ActionsTest do
     for name <- Registry.builtin_names() do
       assert [%ReqLLM.Tool{name: ^name} = tool] = Registry.resolve_as_tools([name])
 
-      assert %{"name" => ^name, "input_schema" => %{"properties" => properties, "required" => [required]}} =
+      assert %{
+               "name" => ^name,
+               "input_schema" => %{"properties" => properties, "required" => [required]}
+             } =
                tool |> ReqLLM.Tool.to_schema(:anthropic) |> Jason.encode!() |> Jason.decode!()
 
       assert is_map_key(properties, required)
@@ -50,21 +59,32 @@ defmodule AaaspEx.Tools.ActionsTest do
   end
 
   test "search_web is called" do
-    assert call("search_web", %{"query" => "elixir"}, %{search_provider: Search}) == [%{"title" => "About elixir"}]
+    assert call("search_web", %{"query" => "elixir"}, %{search_provider: Search}) == [
+             %{"title" => "About elixir"}
+           ]
+
     assert %{"results" => []} = call("search_web", %{"query" => "elixir"})
   end
 
   test "read_url is called" do
     assert %{"content" => content} = call("read_url", %{"url" => "https://example.com/"})
     assert content =~ "example.com"
-    assert %{"chars" => 5} = call("read_url", %{"url" => "https://example.com/", "max_chars" => 5})
+
+    assert %{"chars" => 5} =
+             call("read_url", %{"url" => "https://example.com/", "max_chars" => 5})
   end
 
   test "http_request is called" do
     assert %{"status" => 200, "body" => %{"method" => "GET", "body" => nil}} =
              call("http_request", %{"url" => "https://example.com/"})
 
-    post = %{"url" => "https://example.com/", "method" => "POST", "body" => %{"a" => 1}, "headers" => %{"x-a" => "b"}}
+    post = %{
+      "url" => "https://example.com/",
+      "method" => "POST",
+      "body" => %{"a" => 1},
+      "headers" => %{"x-a" => "b"}
+    }
+
     assert %{"body" => %{"method" => "POST", "body" => %{"a" => 1}}} = call("http_request", post)
   end
 
@@ -81,7 +101,10 @@ defmodule AaaspEx.Tools.ActionsTest do
         ] do
       tools = Registry.resolve_as_tools([name], %{search_provider: BrokenSearch})
       call = ReqLLM.ToolCall.new("call_1", name, Jason.encode!(arguments))
-      %{messages: [%{content: [%{text: answer}]}]} = ReqLLM.Context.execute_and_append_tools(ReqLLM.Context.new([]), [call], tools)
+
+      %{messages: [%{content: [%{text: answer}]}]} =
+        ReqLLM.Context.execute_and_append_tools(ReqLLM.Context.new([]), [call], tools)
+
       assert answer =~ "error"
     end
   end

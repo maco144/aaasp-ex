@@ -30,13 +30,18 @@ defmodule AaaspEx.Http do
   end
 
   @doc "Sends the request. `opts` are options of `Finch.request/3`."
-  @callback request(Finch.Request.t(), opts :: keyword()) :: {:ok, Finch.Response.t()} | {:error, Exception.t()}
+  @callback request(Finch.Request.t(), opts :: keyword()) ::
+              {:ok, Finch.Response.t()} | {:error, Exception.t()}
 
-  @spec request(Finch.Request.t(), keyword()) :: {:ok, Finch.Response.t()} | {:error, Exception.t()}
+  @spec request(Finch.Request.t(), keyword()) ::
+          {:ok, Finch.Response.t()} | {:error, Exception.t()}
   def request(request, opts) do
     case Application.get_env(:aaasp_ex, :http_client) do
-      nil -> finch_request(request, Application.get_env(:aaasp_ex, :finch_pool, AaaspEx.Finch), opts)
-      client -> request |> client.request(opts) |> check_size(max_body_bytes())
+      nil ->
+        finch_request(request, Application.get_env(:aaasp_ex, :finch_pool, AaaspEx.Finch), opts)
+
+      client ->
+        request |> client.request(opts) |> check_size(max_body_bytes())
     end
   end
 
@@ -44,18 +49,28 @@ defmodule AaaspEx.Http do
   Like `Finch.request/3`, but stops reading and returns `{:error, %BodyTooLargeError{}}` once the body is longer than
   `:max_body_bytes`.
   """
-  @spec finch_request(Finch.Request.t(), Finch.name(), keyword()) :: {:ok, Finch.Response.t()} | {:error, Exception.t()}
+  @spec finch_request(Finch.Request.t(), Finch.name(), keyword()) ::
+          {:ok, Finch.Response.t()} | {:error, Exception.t()}
   def finch_request(request, pool, opts) do
     limit = max_body_bytes()
     empty = {%Finch.Response{body: [], headers: [], trailers: []}, 0}
 
     # The accumulator is {response, bytes of body read}.
     fun = fn
-      {:status, status}, {response, size} -> {:cont, {%{response | status: status}, size}}
-      {:headers, headers}, {response, size} -> {:cont, {%{response | headers: response.headers ++ headers}, size}}
-      {:trailers, trailers}, {response, size} -> {:cont, {%{response | trailers: response.trailers ++ trailers}, size}}
-      {:data, data}, {_response, size} when size + byte_size(data) > limit -> {:halt, :too_large}
-      {:data, data}, {response, size} -> {:cont, {%{response | body: [response.body | data]}, size + byte_size(data)}}
+      {:status, status}, {response, size} ->
+        {:cont, {%{response | status: status}, size}}
+
+      {:headers, headers}, {response, size} ->
+        {:cont, {%{response | headers: response.headers ++ headers}, size}}
+
+      {:trailers, trailers}, {response, size} ->
+        {:cont, {%{response | trailers: response.trailers ++ trailers}, size}}
+
+      {:data, data}, {_response, size} when size + byte_size(data) > limit ->
+        {:halt, :too_large}
+
+      {:data, data}, {response, size} ->
+        {:cont, {%{response | body: [response.body | data]}, size + byte_size(data)}}
     end
 
     case Finch.stream_while(request, pool, empty, fun, opts) do
@@ -73,8 +88,11 @@ defmodule AaaspEx.Http do
   # Any other value would compare as larger than every size and so turn the cap off.
   defp max_body_bytes do
     case Application.get_env(:aaasp_ex, :max_body_bytes, @default_max_body_bytes) do
-      limit when is_integer(limit) and limit > 0 -> limit
-      other -> raise ArgumentError, ":max_body_bytes must be a positive integer, got: #{inspect(other)}"
+      limit when is_integer(limit) and limit > 0 ->
+        limit
+
+      other ->
+        raise ArgumentError, ":max_body_bytes must be a positive integer, got: #{inspect(other)}"
     end
   end
 

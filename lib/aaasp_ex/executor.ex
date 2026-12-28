@@ -33,10 +33,10 @@ defmodule AaaspEx.Executor do
           | {:error, term(), map() | nil}
 
   @callback execute(
-              ctx       :: RunContext.t(),
+              ctx :: RunContext.t(),
               agent_def :: AgentDef.t(),
-              api_key   :: String.t() | nil,
-              opts      :: keyword()
+              api_key :: String.t() | nil,
+              opts :: keyword()
             ) :: result
 
   @doc """
@@ -47,18 +47,18 @@ defmodule AaaspEx.Executor do
   of the full result after completion.
   """
   @callback stream_execute(
-              ctx        :: RunContext.t(),
-              agent_def  :: AgentDef.t(),
-              api_key    :: String.t() | nil,
+              ctx :: RunContext.t(),
+              agent_def :: AgentDef.t(),
+              api_key :: String.t() | nil,
               publish_fn :: (String.t() -> any()),
-              opts       :: keyword()
+              opts :: keyword()
             ) :: result
 
   @optional_callbacks stream_execute: 5
 
   @builtins %{
     "jido_direct" => AaaspEx.Executor.JidoDirect,
-    "jido_react"  => AaaspEx.Executor.JidoReAct
+    "jido_react" => AaaspEx.Executor.JidoReAct
   }
 
   @doc "Dispatch a run to the appropriate executor backend (non-streaming)."
@@ -72,7 +72,13 @@ defmodule AaaspEx.Executor do
   Dispatch in streaming mode. `publish_fn` is called with each text chunk.
   Falls back to non-streaming for backends that don't implement `stream_execute/5`.
   """
-  @spec stream_dispatch(RunContext.t(), AgentDef.t(), String.t() | nil, (String.t() -> any()), keyword()) :: result
+  @spec stream_dispatch(
+          RunContext.t(),
+          AgentDef.t(),
+          String.t() | nil,
+          (String.t() -> any()),
+          keyword()
+        ) :: result
   def stream_dispatch(ctx, agent_def, api_key, publish_fn, opts \\ []) do
     backend = resolve_backend(agent_def.executor)
 
@@ -125,16 +131,16 @@ defmodule AaaspEx.Executor do
   """
   @spec default_model(String.t()) :: String.t()
   def default_model("anthropic"), do: "claude-haiku-4-5-20251001"
-  def default_model("openai"),    do: "gpt-4o-mini"
-  def default_model("groq"),      do: "llama-3.1-8b-instant"
-  def default_model("deepseek"),  do: "deepseek-chat"
-  def default_model("together"),  do: "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo"
-  def default_model(_),           do: "gpt-4o-mini"
+  def default_model("openai"), do: "gpt-4o-mini"
+  def default_model("groq"), do: "llama-3.1-8b-instant"
+  def default_model("deepseek"), do: "deepseek-chat"
+  def default_model("together"), do: "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo"
+  def default_model(_), do: "gpt-4o-mini"
 
   defp normalize_messages(messages) do
     Enum.map(messages, fn msg ->
       %{
-        role:    to_string(Map.get(msg, "role") || Map.get(msg, :role) || "user"),
+        role: to_string(Map.get(msg, "role") || Map.get(msg, :role) || "user"),
         content: to_string(Map.get(msg, "content") || Map.get(msg, :content) || "")
       }
     end)

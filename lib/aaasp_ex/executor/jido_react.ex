@@ -34,24 +34,26 @@ defmodule AaaspEx.Executor.JidoReAct do
 
   @impl AaaspEx.Executor
   def execute(ctx, agent_def, api_key, opts \\ []) do
-    model_cfg  = agent_def.model_config || %{}
+    model_cfg = agent_def.model_config || %{}
     model_spec = AaaspEx.Executor.model_spec(model_cfg)
-    max_iter   = Map.get(model_cfg, "max_iterations", @default_max_iterations)
+    max_iter = Map.get(model_cfg, "max_iterations", @default_max_iterations)
 
     tool_context = %{api_key: api_key, tenant_id: ctx.tenant_id}
     registry_tools = Registry.resolve_as_tools(agent_def.tools || [], tool_context)
 
     # Connect to MCP servers and merge their tools
     {mcp_tools, mcp_cleanup} = resolve_mcp_tools(agent_def.mcp_servers || [])
+
     try do
       tools = registry_tools ++ mcp_tools
 
-      req_opts = [
-        api_key:     api_key,
-        tools:       tools,
-        temperature: Map.get(model_cfg, "temperature", 0.7),
-        max_tokens:  Map.get(model_cfg, "max_tokens", 4096)
-      ] ++ Resend.req_opts()
+      req_opts =
+        [
+          api_key: api_key,
+          tools: tools,
+          temperature: Map.get(model_cfg, "temperature", 0.7),
+          max_tokens: Map.get(model_cfg, "max_tokens", 4096)
+        ] ++ Resend.req_opts()
 
       initial_context = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
@@ -77,12 +79,27 @@ defmodule AaaspEx.Executor.JidoReAct do
         {:ok, extract_text(response), normalize_usage(merge_usage(usage_acc, response.usage))}
 
       {:ok, %{finish_reason: :tool_calls, message: msg, context: next_ctx} = response} ->
-        Logger.debug("[AaaspEx.JidoReAct] iter=#{iter} tool_calls=#{length(msg.tool_calls || [])}")
+        Logger.debug(
+          "[AaaspEx.JidoReAct] iter=#{iter} tool_calls=#{length(msg.tool_calls || [])}"
+        )
+
         updated_ctx = ReqLLM.Context.execute_and_append_tools(next_ctx, msg.tool_calls, tools)
-        react_loop(model_spec, updated_ctx, tools, opts, iter + 1, max, merge_usage(usage_acc, response.usage))
+
+        react_loop(
+          model_spec,
+          updated_ctx,
+          tools,
+          opts,
+          iter + 1,
+          max,
+          merge_usage(usage_acc, response.usage)
+        )
 
       {:ok, response} ->
-        Logger.warning("[AaaspEx.JidoReAct] unexpected finish_reason=#{inspect(response.finish_reason)}")
+        Logger.warning(
+          "[AaaspEx.JidoReAct] unexpected finish_reason=#{inspect(response.finish_reason)}"
+        )
+
         {:ok, extract_text(response), normalize_usage(merge_usage(usage_acc, response.usage))}
 
       {:error, reason} ->
@@ -104,7 +121,7 @@ defmodule AaaspEx.Executor.JidoReAct do
 
   defp normalize_usage(usage) do
     %{
-      "input_tokens"  => Map.get(usage, :input_tokens, 0),
+      "input_tokens" => Map.get(usage, :input_tokens, 0),
       "output_tokens" => Map.get(usage, :output_tokens, 0)
     }
   end
@@ -114,7 +131,7 @@ defmodule AaaspEx.Executor.JidoReAct do
 
   defp merge_usage(a, b) do
     %{
-      input_tokens:  Map.get(a, :input_tokens, 0)  + Map.get(b, :input_tokens, 0),
+      input_tokens: Map.get(a, :input_tokens, 0) + Map.get(b, :input_tokens, 0),
       output_tokens: Map.get(a, :output_tokens, 0) + Map.get(b, :output_tokens, 0)
     }
   end
@@ -124,7 +141,11 @@ defmodule AaaspEx.Executor.JidoReAct do
   # The pool always answers :ok: a server that cannot connect is logged there and left out.
   defp resolve_mcp_tools(server_specs) do
     {:ok, tools, cleanup} = ServerPool.connect_and_resolve(server_specs)
-    Logger.info("[AaaspEx.JidoReAct] MCP: #{length(tools)} tools from #{length(server_specs)} server(s)")
+
+    Logger.info(
+      "[AaaspEx.JidoReAct] MCP: #{length(tools)} tools from #{length(server_specs)} server(s)"
+    )
+
     {tools, cleanup}
   end
 end
