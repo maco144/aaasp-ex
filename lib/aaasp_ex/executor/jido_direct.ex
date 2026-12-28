@@ -21,7 +21,7 @@ defmodule AaaspEx.Executor.JidoDirect do
   @behaviour AaaspEx.Executor
 
   require Logger
-  alias AaaspEx.Executor.NoResendAfterTimeout
+  alias AaaspEx.Executor.Resend
 
   @impl AaaspEx.Executor
   def execute(ctx, agent_def, api_key, opts \\ []) do
@@ -37,8 +37,7 @@ defmodule AaaspEx.Executor.JidoDirect do
 
     Logger.info("[AaaspEx.JidoDirect] #{model_spec} run=#{ctx.id}")
 
-    # An HTTP error comes back at once. ReqLLM would wait as long as the provider's Retry-After says, even hours.
-    case ReqLLM.generate_text(model_spec, messages, [retry_statuses: []] ++ NoResendAfterTimeout.req_opts() ++ req_opts) do
+    case ReqLLM.generate_text(model_spec, messages, Resend.req_opts() ++ req_opts) do
       {:ok, response} ->
         {:ok, extract_text(response), normalize_usage(response.usage)}
 

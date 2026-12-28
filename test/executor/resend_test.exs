@@ -2,6 +2,9 @@ defmodule AaaspEx.Executor.ResendTest do
   # A local socket plays Anthropic: it stays silent, closes the connection, or answers.
   use ExUnit.Case, async: false
 
+  # The stream process of ReqLLM logs the timeout after the run returned.
+  @moduletag :capture_log
+
   import ExUnit.CaptureLog
 
   alias AaaspEx.{AgentDef, RunContext}
