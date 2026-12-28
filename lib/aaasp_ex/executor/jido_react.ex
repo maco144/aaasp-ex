@@ -28,6 +28,7 @@ defmodule AaaspEx.Executor.JidoReAct do
   require Logger
   alias AaaspEx.Tools.Registry
   alias AaaspEx.Mcp.ServerPool
+  alias AaaspEx.Executor.NoResendAfterTimeout
 
   @default_max_iterations 10
 
@@ -52,7 +53,7 @@ defmodule AaaspEx.Executor.JidoReAct do
         tools:       tools,
         temperature: Map.get(model_cfg, "temperature", 0.7),
         max_tokens:  Map.get(model_cfg, "max_tokens", 4096)
-      ]
+      ] ++ NoResendAfterTimeout.req_opts()
 
       initial_context = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
