@@ -28,6 +28,7 @@ defmodule AaaspEx.Executor.JidoReAct do
   require Logger
   alias AaaspEx.Tools.Registry
   alias AaaspEx.Mcp.ServerPool
+  alias AaaspEx.Executor.Resend
 
   @default_max_iterations 10
 
@@ -46,14 +47,13 @@ defmodule AaaspEx.Executor.JidoReAct do
     try do
       tools = registry_tools ++ mcp_tools
 
-      req_opts = [
-        # An HTTP error comes back at once. ReqLLM would wait as long as the provider's Retry-After says, even hours.
-        retry_statuses: [],
-        api_key: api_key,
-        tools: tools,
-        temperature: Map.get(model_cfg, "temperature", 0.7),
-        max_tokens: Map.get(model_cfg, "max_tokens", 4096)
-      ]
+      req_opts =
+        [
+          api_key: api_key,
+          tools: tools,
+          temperature: Map.get(model_cfg, "temperature", 0.7),
+          max_tokens: Map.get(model_cfg, "max_tokens", 4096)
+        ] ++ Resend.req_opts()
 
       initial_context = AaaspEx.Executor.build_messages(agent_def.system_prompt, ctx.prompt, opts)
 
