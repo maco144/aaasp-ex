@@ -57,8 +57,8 @@ defmodule AaaspEx.Mcp.Transport.Sse do
     json = Jason.encode!(message)
 
     req_headers =
-      [{"content-type", "application/json"}, {"accept", "text/event-stream, application/json"}]
-      ++ state.headers
+      [{"content-type", "application/json"}, {"accept", "text/event-stream, application/json"}] ++
+        state.headers
 
     request = Finch.build(:post, state.url, req_headers, json)
 

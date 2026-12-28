@@ -15,11 +15,11 @@ defmodule AaaspEx.AgentDef do
         }
 
   @type t :: %__MODULE__{
-          executor:      String.t(),
+          executor: String.t(),
           system_prompt: String.t() | nil,
-          model_config:  map(),
-          tools:         [String.t()],
-          mcp_servers:   [mcp_server()]
+          model_config: map(),
+          tools: [String.t()],
+          mcp_servers: [mcp_server()]
         }
 
   defstruct executor: "jido_direct",
@@ -34,11 +34,11 @@ defmodule AaaspEx.AgentDef do
   @spec from_map(map()) :: t()
   def from_map(attrs) when is_map(attrs) do
     %__MODULE__{
-      executor:      Map.get(attrs, :executor)      || Map.get(attrs, "executor", "jido_direct"),
+      executor: Map.get(attrs, :executor) || Map.get(attrs, "executor", "jido_direct"),
       system_prompt: Map.get(attrs, :system_prompt) || Map.get(attrs, "system_prompt"),
-      model_config:  Map.get(attrs, :model_config)  || Map.get(attrs, "model_config", %{}),
-      tools:         Map.get(attrs, :tools)          || Map.get(attrs, "tools", []),
-      mcp_servers:   Map.get(attrs, :mcp_servers)    || Map.get(attrs, "mcp_servers", [])
+      model_config: Map.get(attrs, :model_config) || Map.get(attrs, "model_config", %{}),
+      tools: Map.get(attrs, :tools) || Map.get(attrs, "tools", []),
+      mcp_servers: Map.get(attrs, :mcp_servers) || Map.get(attrs, "mcp_servers", [])
     }
   end
 end

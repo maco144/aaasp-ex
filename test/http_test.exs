@@ -14,7 +14,9 @@ defmodule AaaspEx.HttpTest do
     # Refuses loopback and 10.0.0.0/8, typed in or behind a name. Plays the public name with the server of the test.
     @impl true
     def request(request, opts) do
-      {:ok, ip} = with :error <- Map.fetch(@names, request.host), do: :inet.parse_address(to_charlist(request.host))
+      {:ok, ip} =
+        with :error <- Map.fetch(@names, request.host),
+             do: :inet.parse_address(to_charlist(request.host))
 
       if ip == {0, 0, 0, 0, 0, 0, 0, 1} or elem(ip, 0) in [10, 127],
         do: {:error, %Mint.TransportError{reason: :address_not_allowed}},
@@ -45,7 +47,8 @@ defmodule AaaspEx.HttpTest do
     test "a typed-in private address, or a name that leads to one, is refused without connecting" do
       port = serve("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}")
 
-      for host <- ["127.0.0.1", "10.0.0.5", "[::1]", "private.test"], result <- request_all("http://#{host}:#{port}/") do
+      for host <- ["127.0.0.1", "10.0.0.5", "[::1]", "private.test"],
+          result <- request_all("http://#{host}:#{port}/") do
         assert {:error, reason} = result
         assert inspect(reason) =~ "address_not_allowed"
       end
@@ -55,7 +58,11 @@ defmodule AaaspEx.HttpTest do
 
     test "a redirect to a private address is not followed" do
       target = serve("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}", :target)
-      port = serve("HTTP/1.1 302 Found\r\nlocation: http://127.0.0.1:#{target}/\r\ncontent-length: 0\r\n\r\n")
+
+      port =
+        serve(
+          "HTTP/1.1 302 Found\r\nlocation: http://127.0.0.1:#{target}/\r\ncontent-length: 0\r\n\r\n"
+        )
 
       for result <- request_all("http://public.test:#{port}/") do
         assert {:error, reason} = result
@@ -76,7 +83,13 @@ defmodule AaaspEx.HttpTest do
 
       # Sent in chunks with no length given, it is still cut off.
       chunks = String.duplicate("a\r\n" <> String.duplicate("x", 10) <> "\r\n", 50)
-      port = serve("HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n" <> chunks <> "0\r\n\r\n", :chunked)
+
+      port =
+        serve(
+          "HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n" <> chunks <> "0\r\n\r\n",
+          :chunked
+        )
+
       for result <- request_all("http://127.0.0.1:#{port}/"), do: assert_too_large(result)
     end
 
@@ -89,11 +102,18 @@ defmodule AaaspEx.HttpTest do
     test "needs a limit that is a positive integer" do
       configure(:max_body_bytes, "100")
       request = Finch.build(:get, "http://127.0.0.1:1/")
-      assert_raise ArgumentError, ~r/positive integer/, fn -> AaaspEx.Http.request(request, []) end
+
+      assert_raise ArgumentError, ~r/positive integer/, fn ->
+        AaaspEx.Http.request(request, [])
+      end
     end
 
     test "of exactly the limit is answered" do
-      port = serve("HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n" <> String.duplicate(" ", 98) <> "{}")
+      port =
+        serve(
+          "HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n" <> String.duplicate(" ", 98) <> "{}"
+        )
+
       for result <- request_all("http://127.0.0.1:#{port}/"), do: assert(succeeded?(result))
     end
   end
@@ -170,6 +190,7 @@ defmodule AaaspEx.HttpTest do
     {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
     {:ok, port} = :inet.port(listener)
     test = self()
+
     # Without this header the client may use the connection again before it notices that it is closed.
     answer = String.replace(answer, "\r\n\r\n", "\r\nconnection: close\r\n\r\n", global: false)
     start_supervised!({Task, fn -> accept(listener, answer, test, name) end}, id: name)

@@ -9,8 +9,12 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
     name: "read_url",
     description: "Fetch the text content of a web page or URL",
     schema: [
-      url:       [type: :string,  required: true,  doc: "The URL to fetch"],
-      max_chars: [type: :integer, required: false, doc: "Maximum characters to return (default 4000)"]
+      url: [type: :string, required: true, doc: "The URL to fetch"],
+      max_chars: [
+        type: :integer,
+        required: false,
+        doc: "Maximum characters to return (default 4000)"
+      ]
     ]
 
   require Logger
@@ -51,8 +55,11 @@ defmodule AaaspEx.Tools.Actions.ReadUrl do
       parameter_schema: %{
         "type" => "object",
         "properties" => %{
-          "url"       => %{"type" => "string",  "description" => "The URL to fetch"},
-          "max_chars" => %{"type" => "integer", "description" => "Maximum characters to return (default 4000)"}
+          "url" => %{"type" => "string", "description" => "The URL to fetch"},
+          "max_chars" => %{
+            "type" => "integer",
+            "description" => "Maximum characters to return (default 4000)"
+          }
         },
         "required" => ["url"]
       },
