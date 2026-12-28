@@ -31,7 +31,7 @@ Built on [Jido](https://github.com/agentjido/jido) and [ReqLLM](https://hex.pm/p
 # mix.exs
 def deps do
   [
-    {:aaasp_ex, github: "maco144/aaasp-ex", tag: "v0.3.0"}
+    {:aaasp_ex, github: "maco144/aaasp-ex", tag: "v0.4.0"}
   ]
 end
 ```
